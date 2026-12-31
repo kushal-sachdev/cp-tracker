@@ -85,7 +85,7 @@
       <!-- Recent rated contests from user.rating -->
       <div class="contests-box">
         <h2>Recent Rated Contests</h2>
-        <p id="no-contests" class="empty-note" hidden>No rated contests yet.</p>
+        <p id="no-contests" class="empty-note" hidden>No rated contests yet</p>
         <div id="contests-table-wrap" class="table-wrap" hidden>
           <table>
             <thead>
@@ -157,7 +157,7 @@
 
         <div class="contests-box">
           <h2>Past Contests</h2>
-          <p id="lc-no-contests" class="empty-note" hidden>No contest history yet.</p>
+          <p id="lc-no-contests" class="empty-note" hidden>No contest history yet</p>
           <div id="lc-contests-table-wrap" class="table-wrap" hidden>
             <table>
               <thead>
@@ -234,7 +234,7 @@
 
         <div class="contests-box">
           <h2>Past Contests</h2>
-          <p id="cc-no-contests" class="empty-note" hidden>No contest history yet.</p>
+          <p id="cc-no-contests" class="empty-note" hidden>No contest history yet</p>
           <div id="cc-contests-table-wrap" class="table-wrap" hidden>
             <table>
               <thead>
@@ -261,6 +261,15 @@
       </div>
 
       <div class="charts-grid">
+        <article class="chart-card chart-card-wide">
+          <h3>Codeforces Cumulative Problems Solved</h3>
+          <p class="chart-subtitle">Total unique accepted problems over time (IST)</p>
+          <div class="chart-canvas-wrap chart-canvas-wide">
+            <canvas id="cf-cumulative-chart"></canvas>
+            <p id="cf-cumulative-empty" class="chart-empty" hidden></p>
+          </div>
+        </article>
+
         <article class="chart-card">
           <h3>Codeforces Rating Over Time</h3>
           <p class="chart-subtitle">Hover a point for contest name, date, and rating change</p>
@@ -285,15 +294,6 @@
           <div class="chart-canvas-wrap">
             <canvas id="cc-rating-chart"></canvas>
             <p id="cc-rating-empty" class="chart-empty" hidden></p>
-          </div>
-        </article>
-
-        <article class="chart-card">
-          <h3>Codeforces Cumulative Problems Solved</h3>
-          <p class="chart-subtitle">Total unique accepted problems over time (IST)</p>
-          <div class="chart-canvas-wrap">
-            <canvas id="cf-cumulative-chart"></canvas>
-            <p id="cf-cumulative-empty" class="chart-empty" hidden></p>
           </div>
         </article>
 
@@ -324,7 +324,7 @@
         <p id="upcoming-error-message"></p>
       </div>
 
-      <p id="upcoming-empty" class="empty-note" hidden>No upcoming contests found.</p>
+      <p id="upcoming-empty" class="empty-note" hidden>No upcoming contests found</p>
 
       <div id="upcoming-table-wrap" class="table-wrap" hidden>
         <table>
@@ -336,15 +336,110 @@
               <th>Duration</th>
               <th>Countdown</th>
               <th>Link</th>
+              <th>Reminder</th>
             </tr>
           </thead>
           <tbody id="upcoming-contests-body"></tbody>
         </table>
       </div>
     </section>
+
+    <!-- Daily Streak Reminder section -->
+    <section id="streak-reminder-section" class="platform-section">
+      <div class="profile-header">
+        <div class="profile-identity">
+          <h2>Streak Reminder</h2>
+        </div>
+        <span id="streak-reminder-status" class="card-updated">Daily .ics &amp; browser alerts</span>
+      </div>
+
+      <div class="reminder-controls">
+        <div class="reminder-field">
+          <label for="streak-reminder-time">Daily reminder time (IST)</label>
+          <input id="streak-reminder-time" class="time-input" type="time" value="20:00" />
+        </div>
+
+        <button id="streak-ics-btn" class="profile-btn reminder-action-btn" type="button">
+          Download daily .ics
+        </button>
+
+        <label class="toggle-control" for="streak-notify-toggle">
+          <input id="streak-notify-toggle" type="checkbox" />
+          <span>Browser notification while open (if nothing solved today)</span>
+        </label>
+      </div>
+
+      <p id="streak-notify-note" class="reminder-note">
+        Set your daily IST reminder time to download a repeating calendar alert or enable live browser reminders.
+      </p>
+    </section>
   </main>
 
+  <!-- Contest Reminder dialog -->
+  <div
+    id="reminder-modal"
+    class="modal-backdrop"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="reminder-modal-title"
+    hidden
+  >
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h2 id="reminder-modal-title">Contest Reminder</h2>
+          <p id="reminder-modal-contest" class="modal-contest-name"></p>
+          <p id="reminder-modal-meta" class="modal-meta"></p>
+        </div>
+        <button
+          id="reminder-modal-close"
+          class="profile-btn modal-close-btn"
+          type="button"
+          aria-label="Close reminder dialog"
+        >
+          Close
+        </button>
+      </div>
+
+      <fieldset class="lead-options">
+        <legend>Remind me before start</legend>
+        <label class="lead-pill">
+          <input type="radio" name="reminder-lead" value="10" />
+          <span>10 minutes before</span>
+        </label>
+        <label class="lead-pill">
+          <input type="radio" name="reminder-lead" value="30" checked />
+          <span>30 minutes before</span>
+        </label>
+        <label class="lead-pill">
+          <input type="radio" name="reminder-lead" value="60" />
+          <span>1 hour before</span>
+        </label>
+      </fieldset>
+
+      <div class="modal-actions">
+        <a
+          id="reminder-gcal-link"
+          class="refresh-btn modal-gcal-btn"
+          href="#"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Add to Google Calendar
+        </a>
+        <button id="reminder-ics-btn" class="profile-btn modal-ics-btn" type="button">
+          Download .ics
+        </button>
+      </div>
+
+      <p class="modal-note">
+        Note: Google Calendar may need the reminder time set by hand after opening the event. The .ics file includes the alarm automatically.
+      </p>
+    </div>
+  </div>
+
   <script src="/vendor/chart.js/chart.umd.min.js"></script>
+  <script src="reminders.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

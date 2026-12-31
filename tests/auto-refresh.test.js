@@ -11,10 +11,13 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const CPReminders = require('../public/reminders');
 
 function makeElement(id) {
   return {
     id,
+    value: id === 'streak-reminder-time' ? '20:00' : '',
+    checked: false,
     hidden: false,
     disabled: false,
     textContent: '',
@@ -128,6 +131,8 @@ test('auto-refresh schedules 5m/15m timers, pauses when hidden, checks with cach
     hidden: false,
     getElementById: (id) => elements.get(id) || makeElement(id),
     createElement: () => makeElement('tr'),
+    querySelector: () => null,
+    querySelectorAll: () => [],
     addEventListener(event, fn) {
       docListeners[event] = fn;
     },
@@ -135,6 +140,7 @@ test('auto-refresh schedules 5m/15m timers, pauses when hidden, checks with cach
 
   const context = {
     document: documentMock,
+    CPReminders,
     Intl,
     Date,
     Promise,

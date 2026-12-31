@@ -101,6 +101,21 @@ const upcomingEmptyEl = document.getElementById('upcoming-empty');
 const upcomingTableWrapEl = document.getElementById('upcoming-table-wrap');
 const upcomingBodyEl = document.getElementById('upcoming-contests-body');
 
+// Streak Reminder elements
+const streakReminderStatusEl = document.getElementById('streak-reminder-status');
+const streakReminderTimeInput = document.getElementById('streak-reminder-time');
+const streakIcsBtn = document.getElementById('streak-ics-btn');
+const streakNotifyToggle = document.getElementById('streak-notify-toggle');
+const streakNotifyNoteEl = document.getElementById('streak-notify-note');
+
+// Contest Reminder modal elements
+const reminderModalEl = document.getElementById('reminder-modal');
+const reminderModalContestEl = document.getElementById('reminder-modal-contest');
+const reminderModalMetaEl = document.getElementById('reminder-modal-meta');
+const reminderModalCloseBtn = document.getElementById('reminder-modal-close');
+const reminderGcalLink = document.getElementById('reminder-gcal-link');
+const reminderIcsBtn = document.getElementById('reminder-ics-btn');
+
 // Keep Chart.js instances here so we can cleanly destroy and recreate them on Refresh.
 const progressCharts = {
   cfRating: null,
@@ -150,6 +165,18 @@ const latestRatings = {
   leetcode: undefined,
   codechef: undefined,
 };
+
+// Track whether the user has solved anything today on each platform (null = could not load).
+const latestSolveStatus = {
+  codeforces: null,
+  leetcode: null,
+  codechef: null,
+};
+
+// Contest reminder modal and daily streak reminder state.
+let selectedReminderContest = null;
+let lastRemindButtonEl = null;
+let streakReminderTimer = null;
 
 /**
  * Turns "candidate master" into "Candidate Master".
@@ -487,13 +514,24 @@ function showChartCanvas(chartKey, canvas, emptyEl) {
   canvas.hidden = false;
 }
 
+function shouldReduceMotion() {
+  return (
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  );
+}
+
+const CHART_GRID_COLOR = 'rgba(17, 24, 39, 0.06)';
+const CHART_TICK_COLOR = '#647084';
+
 /**
- * Shared helper for Codeforces and LeetCode Rating Over Time charts.
+ * Shared helper for Codeforces, LeetCode, and CodeChef Rating Over Time charts.
  * Expects points with: { contestName, date, rating, ratingChange }.
  */
 function renderRatingOverTimeChart({ chartKey, canvas, emptyEl, points, lineColor, emptyMessage, animate = true }) {
   if (typeof Chart === 'undefined') {
-    showChartMessage(chartKey, canvas, emptyEl, 'Chart library failed to load.');
+    showChartMessage(chartKey, canvas, emptyEl, 'Chart library failed to load');
     return;
   }
 
@@ -523,7 +561,7 @@ function renderRatingOverTimeChart({ chartKey, canvas, emptyEl, points, lineColo
     options: {
       responsive: true,
       maintainAspectRatio: false,
-      animation: animate ? undefined : false,
+      animation: animate && !shouldReduceMotion() ? undefined : false,
       plugins: {
         legend: { display: false },
         tooltip: {
@@ -549,11 +587,13 @@ function renderRatingOverTimeChart({ chartKey, canvas, emptyEl, points, lineColo
       },
       scales: {
         x: {
-          ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: 6 },
+          grid: { display: false },
+          ticks: { color: CHART_TICK_COLOR, maxRotation: 0, autoSkip: true, maxTicksLimit: 6 },
         },
         y: {
           grace: '10%',
-          ticks: { precision: 0 },
+          grid: { color: CHART_GRID_COLOR },
+          ticks: { color: CHART_TICK_COLOR, precision: 0 },
         },
       },
     },
@@ -569,19 +609,19 @@ function renderCodeforcesCharts(cfData) {
       'cfRating',
       cfRatingCanvas,
       cfRatingEmptyEl,
-      'Codeforces stats are unavailable right now.'
+      'Codeforces stats are unavailable right now'
     );
     showChartMessage(
       'cfCumulative',
       cfCumulativeCanvas,
       cfCumulativeEmptyEl,
-      'Codeforces stats are unavailable right now.'
+      'Codeforces stats are unavailable right now'
     );
     showChartMessage(
       'cfWeekly',
       cfWeeklyCanvas,
       cfWeeklyEmptyEl,
-      'Codeforces stats are unavailable right now.'
+      'Codeforces stats are unavailable right now'
     );
     return;
   }
@@ -591,7 +631,7 @@ function renderCodeforcesCharts(cfData) {
     return;
   }
 
-  const animate = lastRenderedUpdated.codeforces === null;
+  const animate = lastRenderedUpdated.codeforces === null && !shouldReduceMotion();
 
   // 1. Codeforces Rating over time
   const ratingPoints = (cfData.ratingHistory || []).map((c) => ({
@@ -607,20 +647,20 @@ function renderCodeforcesCharts(cfData) {
     emptyEl: cfRatingEmptyEl,
     points: ratingPoints,
     lineColor: '#2563eb',
-    emptyMessage: 'No rated Codeforces contests yet.',
+    emptyMessage: 'No rated Codeforces contests yet',
     animate,
   });
 
   // 2. Total unique Codeforces problems solved over time (cumulative)
   const cumulativePoints = cfData.cumulativeSolvedSeries || [];
   if (typeof Chart === 'undefined') {
-    showChartMessage('cfCumulative', cfCumulativeCanvas, cfCumulativeEmptyEl, 'Chart library failed to load.');
+    showChartMessage('cfCumulative', cfCumulativeCanvas, cfCumulativeEmptyEl, 'Chart library failed to load');
   } else if (cumulativePoints.length === 0) {
     showChartMessage(
       'cfCumulative',
       cfCumulativeCanvas,
       cfCumulativeEmptyEl,
-      'No accepted Codeforces problems yet.'
+      'No accepted Codeforces problems yet'
     );
   } else {
     showChartCanvas('cfCumulative', cfCumulativeCanvas, cfCumulativeEmptyEl);
@@ -633,7 +673,7 @@ function renderCodeforcesCharts(cfData) {
             label: 'Unique Solved',
             data: cumulativePoints.map((p) => p.total),
             borderColor: '#16a34a',
-            backgroundColor: 'rgba(22, 163, 74, 0.12)',
+            backgroundColor: 'rgba(22, 163, 74, 0.1)',
             fill: true,
             tension: 0.15,
             pointRadius: cumulativePoints.length > 30 ? 2 : 4,
@@ -660,11 +700,13 @@ function renderCodeforcesCharts(cfData) {
         },
         scales: {
           x: {
-            ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: 6 },
+            grid: { display: false },
+            ticks: { color: CHART_TICK_COLOR, maxRotation: 0, autoSkip: true, maxTicksLimit: 8 },
           },
           y: {
             beginAtZero: true,
-            ticks: { precision: 0 },
+            grid: { color: CHART_GRID_COLOR },
+            ticks: { color: CHART_TICK_COLOR, precision: 0 },
           },
         },
       },
@@ -675,13 +717,13 @@ function renderCodeforcesCharts(cfData) {
   const weeklyPoints = cfData.weeklySolvedSeries || [];
   const hasWeeklySolves = weeklyPoints.some((w) => w.count > 0);
   if (typeof Chart === 'undefined') {
-    showChartMessage('cfWeekly', cfWeeklyCanvas, cfWeeklyEmptyEl, 'Chart library failed to load.');
+    showChartMessage('cfWeekly', cfWeeklyCanvas, cfWeeklyEmptyEl, 'Chart library failed to load');
   } else if (!hasWeeklySolves) {
     showChartMessage(
       'cfWeekly',
       cfWeeklyCanvas,
       cfWeeklyEmptyEl,
-      'No accepted Codeforces problems in the last 12 weeks.'
+      'No accepted Codeforces problems in the last 12 weeks'
     );
   } else {
     showChartCanvas('cfWeekly', cfWeeklyCanvas, cfWeeklyEmptyEl);
@@ -694,7 +736,7 @@ function renderCodeforcesCharts(cfData) {
             label: 'Problems Solved',
             data: weeklyPoints.map((w) => w.count),
             backgroundColor: '#0891b2',
-            borderRadius: 5,
+            borderRadius: 4,
           },
         ],
       },
@@ -718,11 +760,13 @@ function renderCodeforcesCharts(cfData) {
         },
         scales: {
           x: {
-            ticks: { maxRotation: 45, minRotation: 0 },
+            grid: { display: false },
+            ticks: { color: CHART_TICK_COLOR, maxRotation: 45, minRotation: 0 },
           },
           y: {
             beginAtZero: true,
-            ticks: { precision: 0 },
+            grid: { color: CHART_GRID_COLOR },
+            ticks: { color: CHART_TICK_COLOR, precision: 0 },
           },
         },
       },
@@ -739,7 +783,7 @@ function renderLeetCodeChart(lcData) {
       'lcRating',
       lcRatingCanvas,
       lcRatingEmptyEl,
-      'LeetCode stats are unavailable right now.'
+      'LeetCode stats are unavailable right now'
     );
     return;
   }
@@ -753,7 +797,7 @@ function renderLeetCodeChart(lcData) {
       'lcRating',
       lcRatingCanvas,
       lcRatingEmptyEl,
-      'No LeetCode contest rating history yet.'
+      'No LeetCode contest rating history yet'
     );
     return;
   }
@@ -764,7 +808,7 @@ function renderLeetCodeChart(lcData) {
     emptyEl: lcRatingEmptyEl,
     points: lcData.ratingHistory,
     lineColor: '#ea580c',
-    emptyMessage: 'No LeetCode contest rating history yet.',
+    emptyMessage: 'No LeetCode contest rating history yet',
     animate: lastRenderedUpdated.leetcode === null,
   });
 }
@@ -898,7 +942,7 @@ function renderCodeChefChart(ccData) {
       'ccRating',
       ccRatingCanvas,
       ccRatingEmptyEl,
-      'CodeChef stats are unavailable right now.'
+      'CodeChef stats are unavailable right now'
     );
     return;
   }
@@ -912,7 +956,7 @@ function renderCodeChefChart(ccData) {
       'ccRating',
       ccRatingCanvas,
       ccRatingEmptyEl,
-      'No CodeChef contest rating history yet.'
+      'No CodeChef contest rating history yet'
     );
     return;
   }
@@ -923,7 +967,7 @@ function renderCodeChefChart(ccData) {
     emptyEl: ccRatingEmptyEl,
     points: ccData.ratingHistory,
     lineColor: '#92400e',
-    emptyMessage: 'No CodeChef contest rating history yet.',
+    emptyMessage: 'No CodeChef contest rating history yet',
     animate: lastRenderedUpdated.codechef === null,
   });
 }
@@ -946,6 +990,7 @@ async function loadCodeChefStats({ forceRefresh = false, background = false } = 
   try {
     const data = await fetchPlatformStats('/api/codechef', forceRefresh);
     latestRatings.codechef = data.currentRating;
+    latestSolveStatus.codechef = typeof data.solvedToday === 'boolean' ? data.solvedToday : null;
     renderCodeChefStats(data);
     renderCodeChefChart(data);
     refreshUpcomingRatingBadges();
@@ -953,6 +998,7 @@ async function loadCodeChefStats({ forceRefresh = false, background = false } = 
     return data;
   } catch (err) {
     latestRatings.codechef = undefined;
+    latestSolveStatus.codechef = null;
     showCodeChefError(err.message || 'An unexpected error occurred while loading CodeChef stats.');
     renderCodeChefChart(null);
     refreshUpcomingRatingBadges();
@@ -980,6 +1026,7 @@ async function loadCodeforcesStats({ forceRefresh = false, background = false } 
   try {
     const data = await fetchPlatformStats('/api/codeforces', forceRefresh);
     latestRatings.codeforces = data.currentRating;
+    latestSolveStatus.codeforces = Boolean(data.solvedToday);
     renderStats(data);
     renderCodeforcesCharts(data);
     refreshUpcomingRatingBadges();
@@ -987,6 +1034,7 @@ async function loadCodeforcesStats({ forceRefresh = false, background = false } 
     return data;
   } catch (err) {
     latestRatings.codeforces = undefined;
+    latestSolveStatus.codeforces = null;
     showError(err.message || 'An unexpected error occurred while loading Codeforces stats.');
     renderCodeforcesCharts(null);
     refreshUpcomingRatingBadges();
@@ -1014,6 +1062,7 @@ async function loadLeetCodeStats({ forceRefresh = false, background = false } = 
   try {
     const data = await fetchPlatformStats('/api/leetcode', forceRefresh);
     latestRatings.leetcode = data.contestRating;
+    latestSolveStatus.leetcode = Boolean(data.solvedTodayUtc);
     renderLeetCodeStats(data);
     renderLeetCodeChart(data);
     refreshUpcomingRatingBadges();
@@ -1021,6 +1070,7 @@ async function loadLeetCodeStats({ forceRefresh = false, background = false } = 
     return data;
   } catch (err) {
     latestRatings.leetcode = undefined;
+    latestSolveStatus.leetcode = null;
     showLeetCodeError(err.message || 'An unexpected error occurred while loading LeetCode stats.');
     renderLeetCodeChart(null);
     refreshUpcomingRatingBadges();
@@ -1306,7 +1356,17 @@ function renderUpcomingContestsTable() {
     link.textContent = 'Open';
     linkCell.appendChild(link);
 
-    row.append(platformCell, nameCell, startCell, durationCell, countdownCell, linkCell);
+    const remindCell = document.createElement('td');
+    const remindBtn = document.createElement('button');
+    remindBtn.type = 'button';
+    remindBtn.className = 'profile-btn remind-btn';
+    remindBtn.textContent = 'Remind me';
+    remindBtn.addEventListener('click', () => {
+      openReminderModal(contest, remindBtn);
+    });
+    remindCell.appendChild(remindBtn);
+
+    row.append(platformCell, nameCell, startCell, durationCell, countdownCell, linkCell, remindCell);
     upcomingBodyEl.appendChild(row);
   }
 }
@@ -1413,6 +1473,7 @@ function pauseAllAutoRefresh() {
   clearAutoRefreshTimer('codechef');
   clearAutoRefreshTimer('upcoming');
   stopUpcomingCountdownTimer();
+  clearStreakReminderTimer();
 }
 
 /**
@@ -1515,6 +1576,287 @@ document.addEventListener('visibilitychange', () => {
     runAutoRefresh('codechef');
     runAutoRefresh('upcoming');
     startUpcomingCountdownTimer();
+    scheduleStreakReminder();
+    checkMissedStreakReminderOnReturn();
+  }
+});
+
+/* ---------------- Contest & Streak Reminders ---------------- */
+
+const STORAGE_KEYS = {
+  time: 'cp_streak_reminder_time',
+  enabled: 'cp_streak_notify_enabled',
+  enabledAt: 'cp_streak_notify_enabled_at',
+  lastNotifiedDate: 'cp_streak_last_notified_date',
+};
+
+function readStorage(key, fallback = '') {
+  try {
+    if (typeof localStorage === 'undefined') return fallback;
+    const val = localStorage.getItem(key);
+    return val === null ? fallback : val;
+  } catch {
+    return fallback;
+  }
+}
+
+function writeStorage(key, value) {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(key, String(value));
+    }
+  } catch {
+    // Ignore storage errors in restricted browsing modes.
+  }
+}
+
+function downloadIcsFile(filename, icsText) {
+  const blob = new Blob([icsText], { type: 'text/calendar;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = filename;
+  document.body.appendChild(anchor);
+  anchor.click();
+  document.body.removeChild(anchor);
+  URL.revokeObjectURL(url);
+}
+
+function getSelectedLeadMinutes() {
+  if (typeof document.querySelector === 'function') {
+    const checked = document.querySelector('input[name="reminder-lead"]:checked');
+    if (checked) {
+      return Number(checked.value) || 30;
+    }
+  }
+  return 30;
+}
+
+function updateReminderModalLinks() {
+  if (!selectedReminderContest || typeof CPReminders === 'undefined') {
+    return;
+  }
+  const leadMinutes = getSelectedLeadMinutes();
+  reminderGcalLink.href = CPReminders.buildGoogleCalendarUrl(selectedReminderContest, leadMinutes);
+}
+
+function openReminderModal(contest, triggerBtn) {
+  selectedReminderContest = contest;
+  lastRemindButtonEl = triggerBtn || null;
+  reminderModalContestEl.textContent = `${contest.platformLabel}: ${contest.name}`;
+  reminderModalMetaEl.textContent = `${formatContestStartIst(contest.startTimeMs)} · ${formatDuration(contest.durationSeconds)}`;
+  updateReminderModalLinks();
+  reminderModalEl.hidden = false;
+  if (typeof reminderModalCloseBtn.focus === 'function') {
+    reminderModalCloseBtn.focus();
+  }
+}
+
+function closeReminderModal() {
+  reminderModalEl.hidden = true;
+  selectedReminderContest = null;
+  if (lastRemindButtonEl && typeof lastRemindButtonEl.focus === 'function') {
+    lastRemindButtonEl.focus();
+  }
+  lastRemindButtonEl = null;
+}
+
+reminderModalCloseBtn.addEventListener('click', closeReminderModal);
+reminderModalEl.addEventListener('click', (event) => {
+  if (event.target === reminderModalEl) {
+    closeReminderModal();
+  }
+});
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && !reminderModalEl.hidden) {
+    closeReminderModal();
+  }
+});
+
+if (typeof document.querySelectorAll === 'function') {
+  for (const radio of document.querySelectorAll('input[name="reminder-lead"]')) {
+    radio.addEventListener('change', updateReminderModalLinks);
+  }
+}
+
+reminderIcsBtn.addEventListener('click', () => {
+  if (!selectedReminderContest || typeof CPReminders === 'undefined') return;
+  const leadMinutes = getSelectedLeadMinutes();
+  const icsText = CPReminders.buildContestIcs(selectedReminderContest, leadMinutes);
+  const filename = CPReminders.makeSafeIcsFilename(selectedReminderContest.name);
+  downloadIcsFile(filename, icsText);
+});
+
+function clearStreakReminderTimer() {
+  if (streakReminderTimer !== null) {
+    clearTimeout(streakReminderTimer);
+    streakReminderTimer = null;
+  }
+}
+
+function getConfiguredStreakTime() {
+  if (typeof CPReminders === 'undefined') return '20:00';
+  return CPReminders.normalizeReminderTime(streakReminderTimeInput.value);
+}
+
+function updateStreakReminderStatusUI(warningMessage = '') {
+  const timeIst = getConfiguredStreakTime();
+  streakNotifyNoteEl.classList.remove('reminder-note-warning');
+
+  if (warningMessage) {
+    streakReminderStatusEl.textContent = 'Notifications blocked';
+    streakNotifyNoteEl.textContent = warningMessage;
+    streakNotifyNoteEl.classList.add('reminder-note-warning');
+    return;
+  }
+
+  if (streakNotifyToggle.checked) {
+    streakReminderStatusEl.textContent = `Daily browser alert at ${timeIst} IST`;
+    streakNotifyNoteEl.textContent =
+      `Browser alerts are on for ${timeIst} IST while this page is open. You will only be notified if nothing is solved today on any platform.`;
+  } else {
+    streakReminderStatusEl.textContent = `Daily .ics ready (${timeIst} IST)`;
+    streakNotifyNoteEl.textContent =
+      'Set your daily IST reminder time to download a repeating calendar alert or turn on live browser notifications.';
+  }
+}
+
+async function triggerDailyStreakCheck() {
+  if (typeof CPReminders === 'undefined') return;
+
+  // Refresh platform statuses respecting existing caching/rate delays before deciding.
+  await Promise.all([
+    loadCodeforcesStats({ forceRefresh: false, background: true }),
+    loadLeetCodeStats({ forceRefresh: false, background: true }),
+    loadCodeChefStats({ forceRefresh: false, background: true }),
+  ]);
+
+  const todayIst = CPReminders.getIstParts(new Date()).dateStr;
+  writeStorage(STORAGE_KEYS.lastNotifiedDate, todayIst);
+
+  const decision = CPReminders.evaluateStreakNotification(latestSolveStatus);
+  if (decision.shouldNotify) {
+    if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+      new Notification(decision.title, { body: decision.body });
+    }
+    streakNotifyNoteEl.textContent = decision.body;
+  } else {
+    streakNotifyNoteEl.textContent = 'You already solved a problem today — no streak alert needed.';
+  }
+
+  scheduleStreakReminder();
+}
+
+function scheduleStreakReminder() {
+  clearStreakReminderTimer();
+  if (
+    typeof CPReminders === 'undefined' ||
+    !streakNotifyToggle.checked ||
+    document.hidden ||
+    typeof Notification === 'undefined' ||
+    Notification.permission !== 'granted'
+  ) {
+    return;
+  }
+
+  const delayMs = CPReminders.getNextIstReminderDelayMs(getConfiguredStreakTime());
+  streakReminderTimer = setTimeout(() => {
+    triggerDailyStreakCheck();
+  }, delayMs);
+}
+
+function checkMissedStreakReminderOnReturn() {
+  if (
+    typeof CPReminders === 'undefined' ||
+    !streakNotifyToggle.checked ||
+    document.hidden ||
+    typeof Notification === 'undefined' ||
+    Notification.permission !== 'granted'
+  ) {
+    return;
+  }
+
+  const timeIst = getConfiguredStreakTime();
+  const now = Date.now();
+  const todayIst = CPReminders.getIstParts(new Date(now)).dateStr;
+  const targetTodayMs = CPReminders.getTodayIstReminderTimestampMs(timeIst, now);
+  const enabledAtMs = Number(readStorage(STORAGE_KEYS.enabledAt, '0')) || 0;
+  const lastNotified = readStorage(STORAGE_KEYS.lastNotifiedDate, '');
+
+  // If the scheduled time passed while the tab was hidden after the user enabled alerts, check once.
+  if (now >= targetTodayMs && enabledAtMs <= targetTodayMs && lastNotified !== todayIst) {
+    triggerDailyStreakCheck();
+  }
+}
+
+function initStreakReminders() {
+  const savedTime =
+    typeof CPReminders !== 'undefined'
+      ? CPReminders.normalizeReminderTime(readStorage(STORAGE_KEYS.time, '20:00'))
+      : '20:00';
+  streakReminderTimeInput.value = savedTime;
+
+  const wasEnabled = readStorage(STORAGE_KEYS.enabled, 'false') === 'true';
+  const hasPermission = typeof Notification !== 'undefined' && Notification.permission === 'granted';
+
+  // Never call Notification.requestPermission() on initial page load.
+  streakNotifyToggle.checked = wasEnabled && hasPermission;
+  updateStreakReminderStatusUI();
+  if (streakNotifyToggle.checked) {
+    scheduleStreakReminder();
+  }
+}
+
+streakReminderTimeInput.addEventListener('change', () => {
+  const cleanTime = getConfiguredStreakTime();
+  streakReminderTimeInput.value = cleanTime;
+  writeStorage(STORAGE_KEYS.time, cleanTime);
+  writeStorage(STORAGE_KEYS.enabledAt, Date.now());
+  // Allow notifying at the newly chosen time if it is later today.
+  writeStorage(STORAGE_KEYS.lastNotifiedDate, '');
+  updateStreakReminderStatusUI();
+  scheduleStreakReminder();
+});
+
+streakIcsBtn.addEventListener('click', () => {
+  if (typeof CPReminders === 'undefined') return;
+  const cleanTime = getConfiguredStreakTime();
+  const icsText = CPReminders.buildStreakDailyIcs(cleanTime);
+  downloadIcsFile(`cp-streak-reminder-${cleanTime.replace(':', '')}.ics`, icsText);
+});
+
+streakNotifyToggle.addEventListener('change', async () => {
+  if (!streakNotifyToggle.checked) {
+    writeStorage(STORAGE_KEYS.enabled, 'false');
+    clearStreakReminderTimer();
+    updateStreakReminderStatusUI();
+    return;
+  }
+
+  if (typeof Notification === 'undefined') {
+    streakNotifyToggle.checked = false;
+    writeStorage(STORAGE_KEYS.enabled, 'false');
+    updateStreakReminderStatusUI('Browser notifications are not supported in this browser.');
+    return;
+  }
+
+  let permission = Notification.permission;
+  if (permission === 'default') {
+    // Ask for notification permission only when the user turns this toggle on.
+    permission = await Notification.requestPermission();
+  }
+
+  if (permission === 'granted') {
+    writeStorage(STORAGE_KEYS.enabled, 'true');
+    writeStorage(STORAGE_KEYS.enabledAt, Date.now());
+    updateStreakReminderStatusUI();
+    scheduleStreakReminder();
+  } else {
+    streakNotifyToggle.checked = false;
+    writeStorage(STORAGE_KEYS.enabled, 'false');
+    updateStreakReminderStatusUI(
+      'Notification permission was not granted. Enable notifications in browser settings to turn this on.'
+    );
   }
 });
 
@@ -1523,5 +1865,6 @@ refreshBtn.addEventListener('click', () => {
   loadAllPlatforms(true);
 });
 
-// Load all platforms when the page opens.
+// Initialize streak reminder UI from saved settings (without requesting permission), then load stats.
+initStreakReminders();
 loadAllPlatforms(false);
