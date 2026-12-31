@@ -1,0 +1,14 @@
+{
+  "name": "cp-tracker",
+  "version": "1.0.0",
+  "description": "Personal competitive programming dashboard (Phase 1: Codeforces)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "chart.js": "^4.6.4",
+    "express": "^4.21.2"
+  }
+}

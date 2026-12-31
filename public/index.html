@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CP Dashboard</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main class="container">
+    <!-- Top bar: title, last updated time, and Refresh button -->
+    <header class="top-bar">
+      <div>
+        <h1>Competitive Programming Dashboard</h1>
+        <p class="subtitle">Codeforces, LeetCode &amp; CodeChef &middot; Refresh updates all platforms</p>
+      </div>
+
+      <div class="controls">
+        <span id="last-updated" class="last-updated">Not loaded yet</span>
+        <button id="refresh-btn" class="refresh-btn" type="button">Refresh</button>
+      </div>
+    </header>
+
+    <!-- Codeforces card (header stays visible so View profile works even if stats fail) -->
+    <section id="cf-card" class="platform-section">
+      <div class="profile-header">
+        <div class="profile-identity">
+          <span class="platform-tag">Codeforces</span>
+          <a id="cf-handle" class="handle-link" href="#" target="_blank" rel="noopener noreferrer" hidden></a>
+        </div>
+        <div class="card-actions">
+          <span id="cf-rank-badge" class="rank-badge" hidden></span>
+          <span id="cf-updated" class="card-updated"></span>
+          <a id="cf-profile-btn" class="profile-btn" href="#" target="_blank" rel="noopener noreferrer" hidden>View profile</a>
+        </div>
+      </div>
+
+      <!-- Loading message shown while waiting for the API -->
+      <div id="loading-box" class="status-box loading-box" hidden>
+        Loading Codeforces stats... (this takes ~4 seconds on a fresh fetch because of the 2-second API delay)
+      </div>
+
+      <!-- Error message shown if anything fails (never shows fake or sample data) -->
+      <div id="error-box" class="status-box error-box" role="alert" hidden>
+        <strong>Could not load Codeforces stats</strong>
+        <p id="error-message"></p>
+      </div>
+
+      <!-- Codeforces stats and recent contests (hidden until real data loads) -->
+      <div id="dashboard" hidden>
+
+      <!-- The 5 core stats -->
+      <div class="stats-grid">
+        <article class="stat-card">
+          <span class="stat-label">Current Rating</span>
+          <strong id="stat-rating" class="stat-value"></strong>
+          <span id="stat-contests" class="stat-note"></span>
+        </article>
+
+        <article class="stat-card">
+          <span class="stat-label">Max Rating</span>
+          <strong id="stat-max-rating" class="stat-value"></strong>
+          <span id="stat-max-rank" class="stat-note"></span>
+        </article>
+
+        <article class="stat-card">
+          <span class="stat-label">Rank</span>
+          <strong id="stat-rank" class="stat-value stat-value-text"></strong>
+          <span class="stat-note">Current title</span>
+        </article>
+
+        <article class="stat-card">
+          <span class="stat-label">Problems Solved</span>
+          <strong id="stat-solved" class="stat-value"></strong>
+          <span class="stat-note">Unique problems (OK)</span>
+        </article>
+
+        <article class="stat-card">
+          <span class="stat-label">Current Streak</span>
+          <strong id="stat-streak" class="stat-value"></strong>
+          <span id="stat-streak-note" class="stat-note"></span>
+        </article>
+      </div>
+
+      <!-- Recent rated contests from user.rating -->
+      <div class="contests-box">
+        <h2>Recent Rated Contests</h2>
+        <p id="no-contests" class="empty-note" hidden>No rated contests yet.</p>
+        <div id="contests-table-wrap" class="table-wrap" hidden>
+          <table>
+            <thead>
+              <tr>
+                <th>Contest</th>
+                <th>Date (IST)</th>
+                <th>Rank</th>
+                <th>Change</th>
+                <th>New Rating</th>
+                <th>Solved in contest</th>
+                <th>Upsolved later</th>
+              </tr>
+            </thead>
+            <tbody id="contests-body"></tbody>
+          </table>
+        </div>
+      </div>
+      </div>
+    </section>
+
+    <!-- LeetCode card (Phase 2) — loads and handles errors independently from Codeforces -->
+    <section id="lc-card" class="platform-section">
+      <div class="profile-header">
+        <div class="profile-identity">
+          <span class="platform-tag">LeetCode</span>
+          <a id="lc-handle" class="handle-link" href="#" target="_blank" rel="noopener noreferrer" hidden></a>
+        </div>
+        <div class="card-actions">
+          <span id="lc-updated" class="card-updated"></span>
+          <a id="lc-profile-btn" class="profile-btn" href="#" target="_blank" rel="noopener noreferrer" hidden>View profile</a>
+        </div>
+      </div>
+
+      <div id="lc-loading-box" class="status-box loading-box" hidden>
+        Loading LeetCode stats...
+      </div>
+
+      <div id="lc-error-box" class="status-box error-box" role="alert" hidden>
+        <strong>Could not load LeetCode stats</strong>
+        <p id="lc-error-message"></p>
+      </div>
+
+      <div id="lc-content" hidden>
+        <div class="stats-grid">
+          <article class="stat-card">
+            <span class="stat-label">Contest Rating</span>
+            <strong id="lc-rating" class="stat-value"></strong>
+            <span id="lc-rating-note" class="stat-note"></span>
+          </article>
+
+          <article class="stat-card">
+            <span class="stat-label">Contests Attended</span>
+            <strong id="lc-contests-count" class="stat-value"></strong>
+            <span id="lc-contests-note" class="stat-note"></span>
+          </article>
+
+          <article class="stat-card">
+            <span class="stat-label">Problems Solved</span>
+            <strong id="lc-solved" class="stat-value"></strong>
+            <span id="lc-solved-breakdown" class="stat-note"></span>
+          </article>
+
+          <article class="stat-card">
+            <span class="stat-label">Current Streak</span>
+            <strong id="lc-streak" class="stat-value"></strong>
+            <span id="lc-streak-note" class="stat-note"></span>
+          </article>
+        </div>
+
+        <div class="contests-box">
+          <h2>Past Contests</h2>
+          <p id="lc-no-contests" class="empty-note" hidden>No contest history yet.</p>
+          <div id="lc-contests-table-wrap" class="table-wrap" hidden>
+            <table>
+              <thead>
+                <tr>
+                  <th>Contest</th>
+                  <th>Date (IST)</th>
+                  <th>Rank</th>
+                  <th>Rating</th>
+                  <th>Solved</th>
+                </tr>
+              </thead>
+              <tbody id="lc-contests-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CodeChef card (Phase 3) — loads and handles errors independently -->
+    <section id="cc-card" class="platform-section">
+      <div class="profile-header">
+        <div class="profile-identity">
+          <span class="platform-tag">CodeChef</span>
+          <a id="cc-handle" class="handle-link" href="#" target="_blank" rel="noopener noreferrer" hidden></a>
+        </div>
+        <div class="card-actions">
+          <span id="cc-stars-badge" class="rank-badge" hidden></span>
+          <span id="cc-updated" class="card-updated"></span>
+          <a id="cc-profile-btn" class="profile-btn" href="#" target="_blank" rel="noopener noreferrer" hidden>View profile</a>
+        </div>
+      </div>
+
+      <div id="cc-loading-box" class="status-box loading-box" hidden>
+        Loading CodeChef stats...
+      </div>
+
+      <div id="cc-error-box" class="status-box error-box" role="alert" hidden>
+        <strong>Could not load CodeChef stats</strong>
+        <p id="cc-error-message"></p>
+      </div>
+
+      <div id="cc-content" hidden>
+        <div class="stats-grid">
+          <article class="stat-card">
+            <span class="stat-label">Current Rating</span>
+            <strong id="cc-rating" class="stat-value"></strong>
+            <span id="cc-rating-note" class="stat-note"></span>
+          </article>
+
+          <article class="stat-card">
+            <span class="stat-label">Highest Rating</span>
+            <strong id="cc-highest-rating" class="stat-value"></strong>
+            <span id="cc-highest-note" class="stat-note"></span>
+          </article>
+
+          <article class="stat-card">
+            <span class="stat-label">Stars</span>
+            <strong id="cc-stars" class="stat-value"></strong>
+            <span id="cc-stars-note" class="stat-note"></span>
+          </article>
+
+          <article class="stat-card">
+            <span class="stat-label">Problems Solved</span>
+            <strong id="cc-solved" class="stat-value"></strong>
+            <span id="cc-solved-note" class="stat-note"></span>
+          </article>
+
+          <article class="stat-card">
+            <span class="stat-label">Current Streak</span>
+            <strong id="cc-streak" class="stat-value"></strong>
+            <span id="cc-streak-note" class="stat-note"></span>
+          </article>
+        </div>
+
+        <div class="contests-box">
+          <h2>Past Contests</h2>
+          <p id="cc-no-contests" class="empty-note" hidden>No contest history yet.</p>
+          <div id="cc-contests-table-wrap" class="table-wrap" hidden>
+            <table>
+              <thead>
+                <tr>
+                  <th>Contest</th>
+                  <th>Date (IST)</th>
+                  <th>Rank</th>
+                  <th>Rating</th>
+                  <th>Problems Solved</th>
+                </tr>
+              </thead>
+              <tbody id="cc-contests-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- My Progress graphs section (Chart.js) -->
+    <section id="progress-section" class="platform-section">
+      <div class="progress-header">
+        <h2>My Progress</h2>
+        <span class="card-updated">Built from your fetched Codeforces, LeetCode &amp; CodeChef data</span>
+      </div>
+
+      <div class="charts-grid">
+        <article class="chart-card">
+          <h3>Codeforces Rating Over Time</h3>
+          <p class="chart-subtitle">Hover a point for contest name, date, and rating change</p>
+          <div class="chart-canvas-wrap">
+            <canvas id="cf-rating-chart"></canvas>
+            <p id="cf-rating-empty" class="chart-empty" hidden></p>
+          </div>
+        </article>
+
+        <article class="chart-card">
+          <h3>LeetCode Rating Over Time</h3>
+          <p class="chart-subtitle">Separate scale from Codeforces &middot; Hover for details</p>
+          <div class="chart-canvas-wrap">
+            <canvas id="lc-rating-chart"></canvas>
+            <p id="lc-rating-empty" class="chart-empty" hidden></p>
+          </div>
+        </article>
+
+        <article class="chart-card">
+          <h3>CodeChef Rating Over Time</h3>
+          <p class="chart-subtitle">Separate scale &middot; Hover for contest name, date, and change</p>
+          <div class="chart-canvas-wrap">
+            <canvas id="cc-rating-chart"></canvas>
+            <p id="cc-rating-empty" class="chart-empty" hidden></p>
+          </div>
+        </article>
+
+        <article class="chart-card">
+          <h3>Codeforces Cumulative Problems Solved</h3>
+          <p class="chart-subtitle">Total unique accepted problems over time (IST)</p>
+          <div class="chart-canvas-wrap">
+            <canvas id="cf-cumulative-chart"></canvas>
+            <p id="cf-cumulative-empty" class="chart-empty" hidden></p>
+          </div>
+        </article>
+
+        <article class="chart-card">
+          <h3>Codeforces Problems Solved Per Week</h3>
+          <p class="chart-subtitle">Last 12 weeks &middot; Unique problems (Asia/Kolkata time)</p>
+          <div class="chart-canvas-wrap">
+            <canvas id="cf-weekly-chart"></canvas>
+            <p id="cf-weekly-empty" class="chart-empty" hidden></p>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- Upcoming Contests section (Codeforces, LeetCode, CodeChef merged & sorted by start time) -->
+    <section id="upcoming-contests-section" class="platform-section">
+      <div class="progress-header">
+        <h2>Upcoming Contests</h2>
+        <span id="upcoming-updated" class="card-updated"></span>
+      </div>
+
+      <div id="upcoming-loading-box" class="status-box loading-box" hidden>
+        Loading upcoming contests...
+      </div>
+
+      <div id="upcoming-error-box" class="status-box error-box" role="alert" hidden>
+        <strong>Some upcoming contests could not be loaded</strong>
+        <p id="upcoming-error-message"></p>
+      </div>
+
+      <p id="upcoming-empty" class="empty-note" hidden>No upcoming contests found.</p>
+
+      <div id="upcoming-table-wrap" class="table-wrap" hidden>
+        <table>
+          <thead>
+            <tr>
+              <th>Platform</th>
+              <th>Contest</th>
+              <th>Start Time (IST)</th>
+              <th>Duration</th>
+              <th>Countdown</th>
+              <th>Link</th>
+            </tr>
+          </thead>
+          <tbody id="upcoming-contests-body"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script src="/vendor/chart.js/chart.umd.min.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
