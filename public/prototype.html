@@ -1,0 +1,1029 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Codeforces 3D Glass Slab — Prototype</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Mono:wght@400;500;600&family=Host+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #05070d;
+      --surface: rgba(13, 18, 30, 0.84);
+      --border: rgba(148, 163, 184, 0.22);
+      --border-active: rgba(96, 165, 250, 0.72);
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #60a5fa;
+      --accent-glow: rgba(96, 165, 250, 0.24);
+      --font-sans: 'Host Grotesk', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-mono: 'Atkinson Hyperlegible Mono', ui-monospace, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    #stage-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      touch-action: pan-y;
+    }
+
+    .hud {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: clamp(14px, 3vw, 28px);
+      z-index: 10;
+    }
+
+    .hud-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .hud-badge {
+      pointer-events: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 13px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(12px);
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .hud-badge strong {
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    .hud-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 10px var(--accent);
+    }
+
+    .variant-bar {
+      pointer-events: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(14px);
+    }
+
+    .variant-btn {
+      appearance: none;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 500;
+      padding: 7px 14px;
+      border-radius: 999px;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: background-color 180ms ease, color 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+    }
+
+    .variant-btn:hover {
+      color: var(--text);
+    }
+
+    .variant-btn.is-active {
+      background: rgba(96, 165, 250, 0.16);
+      color: var(--text);
+      border-color: var(--border-active);
+      box-shadow: 0 0 16px var(--accent-glow);
+    }
+
+    .variant-btn:focus-visible {
+      outline: 2px solid #facc15;
+      outline-offset: 2px;
+    }
+
+    .hud-bottom {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .hud-hint {
+      font-size: 12px;
+      color: var(--muted);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 6px 12px;
+      backdrop-filter: blur(10px);
+    }
+
+    .hud-status {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .fallback-card {
+      position: fixed;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      z-index: 5;
+    }
+
+    .fallback-card[hidden] {
+      display: none;
+    }
+
+    .fallback-box {
+      width: min(380px, 100%);
+      padding: 24px;
+      border-radius: 20px;
+      background: #0d1320;
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+    }
+
+    @media (max-width: 640px) {
+      .hud-top {
+        justify-content: center;
+      }
+
+      .hud-badge {
+        display: none;
+      }
+
+      .variant-btn {
+        font-size: 11.5px;
+        padding: 6px 10px;
+      }
+
+      .hud-bottom {
+        justify-content: center;
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="stage-canvas" aria-label="Interactive 3D Codeforces glass slab"></canvas>
+
+  <div class="hud">
+    <div class="hud-top">
+      <div class="hud-badge">
+        <span class="hud-dot" aria-hidden="true"></span>
+        <span><strong>Codeforces</strong> · 3D Slab Prototype</span>
+      </div>
+
+      <div class="variant-bar" role="group" aria-label="Visual variations">
+        <button type="button" class="variant-btn is-active" data-variant="obsidian">1 · Obsidian Cobalt</button>
+        <button type="button" class="variant-btn" data-variant="sapphire">2 · Arctic Sapphire</button>
+        <button type="button" class="variant-btn" data-variant="prism">3 · Midnight Prism</button>
+      </div>
+    </div>
+
+    <div class="hud-bottom">
+      <span class="hud-hint">Move pointer to tilt · Real 3D extruded glass slab</span>
+      <span id="hud-status" class="hud-status">Loading real Codeforces data…</span>
+    </div>
+  </div>
+
+  <div id="fallback-card" class="fallback-card" hidden>
+    <div class="fallback-box">
+      <strong>Codeforces</strong>
+      <div id="fallback-rating" style="font-size: 48px; font-weight: 700;">—</div>
+      <div id="fallback-meta" style="color: #94a3b8; font-size: 14px;">WebGL unavailable</div>
+    </div>
+  </div>
+
+  <div id="sr-summary" class="sr-only" aria-live="polite"></div>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { Reflector } from 'three/addons/objects/Reflector.js';
+
+    const VARIATIONS = {
+      obsidian: {
+        name: 'Obsidian Cobalt',
+        bgHex: 0x05070d,
+        fogHex: 0x05070d,
+        floorTintHex: 0x060a14,
+        floorTintOpacity: 0.46,
+        slabColor: 0x0d1526,
+        slabTransmission: 0.76,
+        slabRoughness: 0.08,
+        slabThickness: 0.65,
+        slabIor: 1.52,
+        slabClearcoat: 1.0,
+        rimColor: 0x3b82f6,
+        rimIntensity: 18,
+        keyColor: 0xe2e8f0,
+        keyIntensity: 2.8,
+        crystalColor: 0x60a5fa,
+        crystalEmissive: 0x1d4ed8,
+        crystalWireColor: 0xbfdbfe,
+        coreBgTop: '#0b1120',
+        coreBgBot: '#060911',
+        accentHex: '#60a5fa',
+        accentSoft: 'rgba(96, 165, 250, 0.22)',
+        metalTop: '#ffffff',
+        metalMid: '#dbeafe',
+        metalBot: '#93c5fd',
+        tileBg: 'rgba(15, 23, 42, 0.76)',
+        tileBorder: 'rgba(148, 163, 184, 0.24)',
+        statHighlight: '#f8fafc',
+      },
+      sapphire: {
+        name: 'Arctic Sapphire',
+        bgHex: 0x07101f,
+        fogHex: 0x07101f,
+        floorTintHex: 0x081326,
+        floorTintOpacity: 0.38,
+        slabColor: 0x172b4d,
+        slabTransmission: 0.84,
+        slabRoughness: 0.05,
+        slabThickness: 0.8,
+        slabIor: 1.56,
+        slabClearcoat: 1.0,
+        rimColor: 0x38bdf8,
+        rimIntensity: 24,
+        keyColor: 0xf8fafc,
+        keyIntensity: 3.4,
+        crystalColor: 0x7dd3fc,
+        crystalEmissive: 0x0284c7,
+        crystalWireColor: 0xe0f2fe,
+        coreBgTop: '#0f1f3a',
+        coreBgBot: '#081224',
+        accentHex: '#38bdf8',
+        accentSoft: 'rgba(56, 189, 248, 0.26)',
+        metalTop: '#ffffff',
+        metalMid: '#e0f2fe',
+        metalBot: '#7dd3fc',
+        tileBg: 'rgba(15, 31, 58, 0.72)',
+        tileBorder: 'rgba(125, 211, 252, 0.30)',
+        statHighlight: '#e0f2fe',
+      },
+      prism: {
+        name: 'Midnight Prism',
+        bgHex: 0x040509,
+        fogHex: 0x040509,
+        floorTintHex: 0x05060b,
+        floorTintOpacity: 0.50,
+        slabColor: 0x0a0d18,
+        slabTransmission: 0.68,
+        slabRoughness: 0.04,
+        slabThickness: 0.72,
+        slabIor: 1.62,
+        slabClearcoat: 1.0,
+        rimColor: 0x60a5fa,
+        rimIntensity: 26,
+        keyColor: 0xc7d2fe,
+        keyIntensity: 2.5,
+        crystalColor: 0x818cf8,
+        crystalEmissive: 0x312e81,
+        crystalWireColor: 0xc7d2fe,
+        coreBgTop: '#090b14',
+        coreBgBot: '#040509',
+        accentHex: '#818cf8',
+        accentSoft: 'rgba(129, 140, 248, 0.26)',
+        metalTop: '#ffffff',
+        metalMid: '#e0e7ff',
+        metalBot: '#93c5fd',
+        tileBg: 'rgba(12, 14, 26, 0.84)',
+        tileBorder: 'rgba(129, 140, 248, 0.28)',
+        statHighlight: '#fde68a',
+      },
+    };
+
+    const statusEl = document.getElementById('hud-status');
+    const srSummaryEl = document.getElementById('sr-summary');
+    const fallbackCardEl = document.getElementById('fallback-card');
+    const canvasEl = document.getElementById('stage-canvas');
+    const variantBtns = Array.from(document.querySelectorAll('.variant-btn'));
+
+    let currentVariantKey = 'obsidian';
+    let cfData = null;
+
+    function formatRank(rank) {
+      if (!rank) return 'Unrated';
+      return rank
+        .split(' ')
+        .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+        .join(' ');
+    }
+
+    function createRoundedRectShape(width, height, radius) {
+      const shape = new THREE.Shape();
+      const x = -width / 2;
+      const y = -height / 2;
+      shape.moveTo(x + radius, y);
+      shape.lineTo(x + width - radius, y);
+      shape.quadraticCurveTo(x + width, y, x + width, y + radius);
+      shape.lineTo(x + width, y + height - radius);
+      shape.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
+      shape.lineTo(x + radius, y + height);
+      shape.quadraticCurveTo(x, y + height, x, y + height - radius);
+      shape.lineTo(x, y + radius);
+      shape.quadraticCurveTo(x, y, x + radius, y);
+      return shape;
+    }
+
+    function createStudioEnvMap(renderer) {
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      pmrem.compileEquirectangularShader();
+
+      const envScene = new THREE.Scene();
+      envScene.background = new THREE.Color(0x050811);
+
+      const topStrip = new THREE.Mesh(
+        new THREE.PlaneGeometry(14, 3),
+        new THREE.MeshBasicMaterial({ color: 0xe2e8f0, side: THREE.DoubleSide })
+      );
+      topStrip.position.set(0, 6.5, 1.5);
+      topStrip.rotation.x = Math.PI / 2;
+      envScene.add(topStrip);
+
+      const blueRimPanel = new THREE.Mesh(
+        new THREE.PlaneGeometry(4, 10),
+        new THREE.MeshBasicMaterial({ color: 0x3b82f6, side: THREE.DoubleSide })
+      );
+      blueRimPanel.position.set(6.5, 1.5, -1);
+      blueRimPanel.rotation.y = -Math.PI / 2.2;
+      envScene.add(blueRimPanel);
+
+      const leftFillPanel = new THREE.Mesh(
+        new THREE.PlaneGeometry(5, 9),
+        new THREE.MeshBasicMaterial({ color: 0x1e293b, side: THREE.DoubleSide })
+      );
+      leftFillPanel.position.set(-6.5, 1.2, 1.5);
+      leftFillPanel.rotation.y = Math.PI / 2.2;
+      envScene.add(leftFillPanel);
+
+      const backGlow = new THREE.Mesh(
+        new THREE.PlaneGeometry(10, 6),
+        new THREE.MeshBasicMaterial({ color: 0x1d4ed8, side: THREE.DoubleSide })
+      );
+      backGlow.position.set(0, 2.2, -6.5);
+      envScene.add(backGlow);
+
+      const rt = pmrem.fromScene(envScene, 0.035);
+      pmrem.dispose();
+      return rt.texture;
+    }
+
+    function createFloorGlowTexture() {
+      const c = document.createElement('canvas');
+      c.width = 512;
+      c.height = 512;
+      const ctx = c.getContext('2d');
+      const g = ctx.createRadialGradient(256, 256, 12, 256, 256, 240);
+      g.addColorStop(0, 'rgba(96, 165, 250, 0.42)');
+      g.addColorStop(0.42, 'rgba(59, 130, 246, 0.16)');
+      g.addColorStop(1, 'rgba(59, 130, 246, 0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 512, 512);
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    // High-DPI 1280x1600 offscreen canvas for razor-sharp text & chart locked to the 3D slab
+    const uiCanvas = document.createElement('canvas');
+    uiCanvas.width = 1280;
+    uiCanvas.height = 1600;
+    const uiCtx = uiCanvas.getContext('2d');
+    const uiTexture = new THREE.CanvasTexture(uiCanvas);
+    uiTexture.colorSpace = THREE.SRGBColorSpace;
+
+    function roundRectPath(ctx, x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.lineTo(x + w - r, y);
+      ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+      ctx.lineTo(x + w, y + h - r);
+      ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+      ctx.lineTo(x + r, y + h);
+      ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+      ctx.lineTo(x, y + r);
+      ctx.quadraticCurveTo(x, y, x + r, y);
+      ctx.closePath();
+    }
+
+    function drawCardFaceTexture(data, variant) {
+      const W = uiCanvas.width;
+      const H = uiCanvas.height;
+      const ctx = uiCtx;
+      ctx.clearRect(0, 0, W, H);
+
+      // Subtle translucent dark backing inside the slab (transparent in the crystal zone so 3D crystal shines through!)
+      const bgGrad = ctx.createLinearGradient(0, 0, 0, H);
+      bgGrad.addColorStop(0, variant.coreBgTop);
+      bgGrad.addColorStop(0.36, 'rgba(8, 13, 24, 0.18)');
+      bgGrad.addColorStop(0.62, 'rgba(8, 13, 24, 0.56)');
+      bgGrad.addColorStop(1, variant.coreBgBot);
+      roundRectPath(ctx, 18, 18, W - 36, H - 36, 62);
+      ctx.fillStyle = bgGrad;
+      ctx.fill();
+
+      // Inner bevel highlight stroke
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+
+      // Top header row: Codeforces dot + handle + rank pill
+      const padX = 82;
+      ctx.fillStyle = variant.accentHex;
+      ctx.beginPath();
+      ctx.arc(padX + 14, 96, 11, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = '600 38px "Host Grotesk", sans-serif';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('Codeforces', padX + 42, 97);
+
+      const handleText = data?.handle ? `@${data.handle}` : 'Loading…';
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '500 28px "Atkinson Hyperlegible Mono", monospace';
+      ctx.fillText(handleText, padX + 42, 144);
+
+      // Rank pill on top right
+      const rankLabel = data ? formatRank(data.rank) : 'Syncing';
+      ctx.font = '600 28px "Host Grotesk", sans-serif';
+      const pillW = Math.max(176, ctx.measureText(rankLabel).width + 58);
+      const pillX = W - padX - pillW;
+      const pillY = 70;
+      roundRectPath(ctx, pillX, pillY, pillW, 56, 28);
+      ctx.fillStyle = variant.accentSoft;
+      ctx.fill();
+      ctx.strokeStyle = variant.accentHex;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.fillStyle = '#f8fafc';
+      ctx.textAlign = 'center';
+      ctx.fillText(rankLabel, pillX + pillW / 2, pillY + 29);
+
+      // Hero metallic rating number (centered over the 3D crystal zone)
+      const ratingStr =
+        data && typeof data.currentRating === 'number'
+          ? String(data.currentRating)
+          : data
+            ? 'Unrated'
+            : '—';
+
+      const heroY = 475;
+      ctx.save();
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = '700 250px "Host Grotesk", sans-serif';
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.72)';
+      ctx.shadowBlur = 38;
+      ctx.shadowOffsetY = 14;
+      const metalGrad = ctx.createLinearGradient(0, heroY - 125, 0, heroY + 125);
+      metalGrad.addColorStop(0, variant.metalTop);
+      metalGrad.addColorStop(0.55, variant.metalMid);
+      metalGrad.addColorStop(1, variant.metalBot);
+      ctx.fillStyle = metalGrad;
+      ctx.fillText(ratingStr, W / 2, heroY);
+      ctx.restore();
+
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#cbd5e1';
+      ctx.font = '500 32px "Host Grotesk", sans-serif';
+      const contestNote = data
+        ? `CURRENT RATING · ${data.contestsCount} RATED CONTEST${data.contestsCount === 1 ? '' : 'S'}`
+        : 'CURRENT RATING';
+      ctx.fillText(contestNote, W / 2, 622);
+
+      // Rating chart card (tight vertical rhythm, little empty space)
+      const chartX = padX;
+      const chartY = 690;
+      const chartW = W - padX * 2;
+      const chartH = 390;
+
+      roundRectPath(ctx, chartX, chartY, chartW, chartH, 34);
+      ctx.fillStyle = variant.tileBg;
+      ctx.fill();
+      ctx.strokeStyle = variant.tileBorder;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '600 26px "Host Grotesk", sans-serif';
+      ctx.fillText('RATING PROGRESSION', chartX + 34, chartY + 46);
+
+      const history = (data?.ratingHistory || []).filter((c) => typeof c.newRating === 'number');
+      if (history.length >= 2) {
+        const latest = history[history.length - 1];
+        const delta = latest.ratingChange || 0;
+        const deltaStr = `${delta >= 0 ? '+' : ''}${delta} last`;
+        ctx.textAlign = 'right';
+        ctx.fillStyle = delta >= 0 ? '#6ee7b7' : '#fca5a5';
+        ctx.font = '600 26px "Atkinson Hyperlegible Mono", monospace';
+        ctx.fillText(deltaStr, chartX + chartW - 34, chartY + 46);
+
+        const vals = history.map((h) => h.newRating);
+        const minV = Math.min(...vals);
+        const maxV = Math.max(...vals);
+        const span = Math.max(40, maxV - minV);
+        const plotX = chartX + 36;
+        const plotY = chartY + 92;
+        const plotW = chartW - 72;
+        const plotH = chartH - 160;
+
+        // Subtle horizontal grid lines
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.14)';
+        ctx.lineWidth = 1.5;
+        for (let g = 0; g <= 2; g++) {
+          const gy = plotY + (plotH * g) / 2;
+          ctx.beginPath();
+          ctx.moveTo(plotX, gy);
+          ctx.lineTo(plotX + plotW, gy);
+          ctx.stroke();
+        }
+
+        const pts = history.map((h, i) => ({
+          x: plotX + (i / (history.length - 1)) * plotW,
+          y: plotY + plotH - ((h.newRating - minV) / span) * plotH,
+          val: h.newRating,
+          date: h.date,
+        }));
+
+        // Area fill
+        const areaGrad = ctx.createLinearGradient(0, plotY, 0, plotY + plotH);
+        areaGrad.addColorStop(0, variant.accentSoft);
+        areaGrad.addColorStop(1, 'rgba(96, 165, 250, 0.01)');
+        ctx.beginPath();
+        ctx.moveTo(pts[0].x, plotY + plotH);
+        for (const p of pts) ctx.lineTo(p.x, p.y);
+        ctx.lineTo(pts[pts.length - 1].x, plotY + plotH);
+        ctx.closePath();
+        ctx.fillStyle = areaGrad;
+        ctx.fill();
+
+        // Crisp curve
+        ctx.beginPath();
+        ctx.moveTo(pts[0].x, pts[0].y);
+        for (let i = 1; i < pts.length; i++) {
+          const prev = pts[i - 1];
+          const curr = pts[i];
+          const cx = (prev.x + curr.x) / 2;
+          ctx.quadraticCurveTo(prev.x, prev.y, cx, (prev.y + curr.y) / 2);
+          if (i === pts.length - 1) ctx.lineTo(curr.x, curr.y);
+        }
+        ctx.strokeStyle = variant.accentHex;
+        ctx.lineWidth = 6;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.stroke();
+
+        // Endpoint dots + labels
+        for (const p of pts) {
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, 9, 0, Math.PI * 2);
+          ctx.fillStyle = '#ffffff';
+          ctx.fill();
+          ctx.strokeStyle = variant.accentHex;
+          ctx.lineWidth = 4;
+          ctx.stroke();
+        }
+
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '500 22px "Atkinson Hyperlegible Mono", monospace';
+        ctx.textAlign = 'left';
+        ctx.fillText(`${pts[0].date} · ${pts[0].val}`, plotX, chartY + chartH - 28);
+        ctx.textAlign = 'right';
+        ctx.fillText(`${latest.date} · ${latest.newRating}`, plotX + plotW, chartY + chartH - 28);
+      } else {
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '500 28px "Host Grotesk", sans-serif';
+        ctx.fillText(data ? 'Need at least 2 rated contests for chart' : 'Fetching rating history…', W / 2, chartY + chartH / 2 + 12);
+      }
+
+      // 2x2 Stats Grid filling the lower half cleanly
+      const statsTop = 1114;
+      const gap = 28;
+      const tileW = (chartW - gap) / 2;
+      const tileH = 190;
+
+      const stats = [
+        {
+          label: 'MAX RATING',
+          value: data && data.maxRating !== null ? String(data.maxRating) : '—',
+          sub: data ? formatRank(data.maxRank) : 'Peak rank',
+          highlight: true,
+        },
+        {
+          label: 'PROBLEMS SOLVED',
+          value: data ? String(data.uniqueProblemsSolved) : '—',
+          sub: 'Unique accepted (OK)',
+        },
+        {
+          label: 'CURRENT STREAK',
+          value: data ? `${data.currentStreak}d` : '—',
+          sub: 'IST consecutive days',
+        },
+        {
+          label: 'CONTESTS',
+          value: data ? String(data.contestsCount) : '—',
+          sub: 'Rated appearances',
+        },
+      ];
+
+      stats.forEach((item, idx) => {
+        const col = idx % 2;
+        const row = Math.floor(idx / 2);
+        const tx = chartX + col * (tileW + gap);
+        const ty = statsTop + row * (tileH + gap);
+
+        roundRectPath(ctx, tx, ty, tileW, tileH, 30);
+        ctx.fillStyle = variant.tileBg;
+        ctx.fill();
+        ctx.strokeStyle = variant.tileBorder;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '600 24px "Host Grotesk", sans-serif';
+        ctx.fillText(item.label, tx + 32, ty + 46);
+
+        ctx.fillStyle = item.highlight ? variant.statHighlight : '#f8fafc';
+        ctx.font = '700 62px "Atkinson Hyperlegible Mono", monospace';
+        ctx.fillText(item.value, tx + 32, ty + 110);
+
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '400 24px "Host Grotesk", sans-serif';
+        ctx.fillText(item.sub, tx + 32, ty + 156);
+      });
+
+      uiTexture.needsUpdate = true;
+    }
+
+    function initScene() {
+      let renderer;
+      try {
+        renderer = new THREE.WebGLRenderer({
+          canvas: canvasEl,
+          antialias: true,
+          powerPreference: 'high-performance',
+        });
+      } catch {
+        fallbackCardEl.hidden = false;
+        return;
+      }
+
+      const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const isPhone = window.innerWidth <= 640;
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isPhone ? 1.75 : 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.15;
+
+      const scene = new THREE.Scene();
+      const v0 = VARIATIONS[currentVariantKey];
+      scene.background = new THREE.Color(v0.bgHex);
+      scene.fog = new THREE.Fog(v0.fogHex, 8, 22);
+
+      const envMap = createStudioEnvMap(renderer);
+      scene.environment = envMap;
+
+      const camera = new THREE.PerspectiveCamera(36, window.innerWidth / window.innerHeight, 0.1, 40);
+      function updateCameraFraming() {
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        const aspect = w / Math.max(1, h);
+        camera.aspect = aspect;
+        // Fit 3.2w x 4.2h comfortably below the top HUD and above the reflective floor
+        const zForHeight = 8.25;
+        const zForWidth = aspect < 0.7 ? 10.6 : aspect < 1 ? 8.8 : 8.25;
+        camera.position.set(0, 0.28, Math.max(zForHeight, zForWidth));
+        camera.lookAt(0, -0.04, 0);
+        camera.updateProjectionMatrix();
+      }
+      updateCameraFraming();
+
+      // Studio lighting: soft ambient, strong key, and dedicated blue rim light
+      const hemi = new THREE.HemisphereLight(0xdbeafe, 0x050814, 0.85);
+      scene.add(hemi);
+
+      const keyLight = new THREE.DirectionalLight(v0.keyColor, v0.keyIntensity);
+      keyLight.position.set(-3.2, 4.8, 5.2);
+      scene.add(keyLight);
+
+      const rimLight = new THREE.SpotLight(v0.rimColor, v0.rimIntensity, 18, Math.PI / 4, 0.65, 1.2);
+      rimLight.position.set(4.4, 2.8, -1.8);
+      scene.add(rimLight);
+
+      const bottomRim = new THREE.PointLight(v0.rimColor, 6, 10, 1.5);
+      bottomRim.position.set(2.2, -2.0, 1.8);
+      scene.add(bottomRim);
+
+      // Reflective floor (real-time Reflector + dark tinted glass overlay + blue glow pool)
+      const floorGeo = new THREE.PlaneGeometry(24, 24);
+      const reflector = new Reflector(floorGeo, {
+        clipBias: 0.003,
+        textureWidth: Math.floor(window.innerWidth * Math.min(window.devicePixelRatio || 1, 1.5)),
+        textureHeight: Math.floor(window.innerHeight * Math.min(window.devicePixelRatio || 1, 1.5)),
+        color: 0x8fa4c8,
+      });
+      reflector.rotation.x = -Math.PI / 2;
+      reflector.position.y = -2.02;
+      scene.add(reflector);
+
+      const floorTintMat = new THREE.MeshStandardMaterial({
+        color: v0.floorTintHex,
+        transparent: true,
+        opacity: v0.floorTintOpacity,
+        roughness: 0.16,
+        metalness: 0.65,
+      });
+      const floorTint = new THREE.Mesh(floorGeo, floorTintMat);
+      floorTint.rotation.x = -Math.PI / 2;
+      floorTint.position.y = -2.015;
+      scene.add(floorTint);
+
+      const glowPlane = new THREE.Mesh(
+        new THREE.PlaneGeometry(5.8, 4.2),
+        new THREE.MeshBasicMaterial({
+          map: createFloorGlowTexture(),
+          transparent: true,
+          opacity: 0.8,
+          depthWrite: false,
+        })
+      );
+      glowPlane.rotation.x = -Math.PI / 2;
+      glowPlane.position.set(0, -2.008, 0.1);
+      scene.add(glowPlane);
+
+      // Main 3D Glass Slab Group (rests at a slight angle so thick bevelled side edge is always visible)
+      const slabGroup = new THREE.Group();
+      const restRotY = -0.34;
+      const restRotX = 0.04;
+      slabGroup.rotation.set(restRotX, restRotY, 0);
+      slabGroup.position.set(0, -0.02, 0);
+      scene.add(slabGroup);
+
+      const cardW = 2.86;
+      const cardH = 3.58;
+      const slabDepth = 0.28;
+      const slabShape = createRoundedRectShape(cardW, cardH, 0.18);
+      const slabGeo = new THREE.ExtrudeGeometry(slabShape, {
+        depth: slabDepth,
+        bevelEnabled: true,
+        bevelSegments: 6,
+        steps: 1,
+        bevelSize: 0.042,
+        bevelThickness: 0.042,
+        curveSegments: 24,
+      });
+      slabGeo.center();
+
+      const slabMat = new THREE.MeshPhysicalMaterial({
+        color: v0.slabColor,
+        transmission: v0.slabTransmission,
+        opacity: 1,
+        transparent: true,
+        roughness: v0.slabRoughness,
+        metalness: 0.06,
+        ior: v0.slabIor,
+        thickness: v0.slabThickness,
+        clearcoat: v0.slabClearcoat,
+        clearcoatRoughness: 0.06,
+        envMapIntensity: 1.65,
+        attenuationColor: new THREE.Color(0x60a5fa),
+        attenuationDistance: 1.4,
+      });
+      const slabMesh = new THREE.Mesh(slabGeo, slabMat);
+      slabMesh.renderOrder = 1;
+      slabGroup.add(slabMesh);
+
+      // Large 3D faceted crystal (~40% of card height = ~1.43 units) suspended strictly BEHIND the 667 UI plane
+      const crystalGroup = new THREE.Group();
+      crystalGroup.position.set(0, 0.56, -0.05);
+      slabGroup.add(crystalGroup);
+
+      const crystalGeo = new THREE.OctahedronGeometry(0.72, 0);
+      crystalGeo.scale(0.92, 1.06, 0.92);
+      const crystalMat = new THREE.MeshPhysicalMaterial({
+        color: v0.crystalColor,
+        emissive: v0.crystalEmissive,
+        emissiveIntensity: 0.45,
+        roughness: 0.1,
+        metalness: 0.18,
+        transmission: 0.55,
+        transparent: true,
+        opacity: 0.72,
+        ior: 1.65,
+        clearcoat: 1.0,
+        flatShading: true,
+        envMapIntensity: 1.9,
+      });
+      const crystalMesh = new THREE.Mesh(crystalGeo, crystalMat);
+      crystalMesh.renderOrder = 2;
+      crystalGroup.add(crystalMesh);
+
+      const crystalWireMat = new THREE.LineBasicMaterial({
+        color: v0.crystalWireColor,
+        transparent: true,
+        opacity: 0.58,
+      });
+      const crystalEdges = new THREE.LineSegments(new THREE.EdgesGeometry(crystalGeo), crystalWireMat);
+      crystalEdges.renderOrder = 3;
+      crystalGroup.add(crystalEdges);
+
+      // Razor-sharp UI face plane: depthTest=false + renderOrder=10 guarantees 667 & stats always sit cleanly in front of the 3D crystal
+      uiTexture.anisotropy = Math.min(16, renderer.capabilities.getMaxAnisotropy());
+      const uiPlane = new THREE.Mesh(
+        new THREE.PlaneGeometry(cardW - 0.06, cardH - 0.06),
+        new THREE.MeshBasicMaterial({
+          map: uiTexture,
+          transparent: true,
+          depthWrite: false,
+          depthTest: false,
+        })
+      );
+      uiPlane.position.z = slabDepth / 2 + 0.048;
+      uiPlane.renderOrder = 10;
+      slabGroup.add(uiPlane);
+
+      function applyVariant(key) {
+        const v = VARIATIONS[key];
+        if (!v) return;
+        currentVariantKey = key;
+
+        scene.background.setHex(v.bgHex);
+        scene.fog.color.setHex(v.fogHex);
+        floorTintMat.color.setHex(v.floorTintHex);
+        floorTintMat.opacity = v.floorTintOpacity;
+
+        slabMat.color.setHex(v.slabColor);
+        slabMat.transmission = v.slabTransmission;
+        slabMat.roughness = v.slabRoughness;
+        slabMat.thickness = v.slabThickness;
+        slabMat.ior = v.slabIor;
+
+        rimLight.color.setHex(v.rimColor);
+        rimLight.intensity = v.rimIntensity;
+        keyLight.color.setHex(v.keyColor);
+        keyLight.intensity = v.keyIntensity;
+
+        crystalMat.color.setHex(v.crystalColor);
+        crystalMat.emissive.setHex(v.crystalEmissive);
+        crystalWireMat.color.setHex(v.crystalWireColor);
+
+        for (const btn of variantBtns) {
+          btn.classList.toggle('is-active', btn.dataset.variant === key);
+        }
+
+        drawCardFaceTexture(cfData, v);
+      }
+
+      for (const btn of variantBtns) {
+        btn.addEventListener('click', () => applyVariant(btn.dataset.variant));
+      }
+
+      // Pointer tracking for smooth mouse-follow tilt around the angled rest pose
+      let targetTiltX = 0;
+      let targetTiltY = 0;
+      let curTiltX = 0;
+      let curTiltY = 0;
+
+      window.addEventListener('pointermove', (e) => {
+        if (reducedMotion || e.pointerType !== 'mouse') return;
+        const nx = (e.clientX / window.innerWidth - 0.5) * 2;
+        const ny = (e.clientY / window.innerHeight - 0.5) * 2;
+        targetTiltY = THREE.MathUtils.clamp(nx * 0.22, -0.22, 0.22);
+        targetTiltX = THREE.MathUtils.clamp(ny * 0.16, -0.16, 0.16);
+      });
+
+      window.addEventListener('pointerleave', () => {
+        targetTiltX = 0;
+        targetTiltY = 0;
+      });
+
+      window.addEventListener('resize', () => {
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        updateCameraFraming();
+        renderer.setSize(w, h);
+      });
+
+      drawCardFaceTexture(cfData, v0);
+
+      let rafId = 0;
+      const clock = new THREE.Clock();
+
+      function animate() {
+        rafId = requestAnimationFrame(animate);
+        if (document.hidden) return;
+
+        const elapsed = clock.getElapsedTime();
+        curTiltX += (targetTiltX - curTiltX) * 0.08;
+        curTiltY += (targetTiltY - curTiltY) * 0.08;
+
+        slabGroup.rotation.x = restRotX + curTiltX;
+        slabGroup.rotation.y = restRotY + curTiltY;
+        slabGroup.position.y = -0.02 + (reducedMotion ? 0 : Math.sin(elapsed * 1.1) * 0.035);
+
+        if (!reducedMotion) {
+          crystalGroup.rotation.y = elapsed * 0.28;
+          crystalGroup.rotation.x = Math.sin(elapsed * 0.45) * 0.14;
+        }
+
+        renderer.render(scene, camera);
+      }
+
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) clock.getDelta();
+      });
+
+      animate();
+
+      return { applyVariant };
+    }
+
+    const sceneCtrl = initScene();
+
+    async function loadRealCodeforces() {
+      try {
+        const res = await fetch('/api/codeforces');
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const json = await res.json();
+        cfData = json && json.data ? json.data : json;
+        drawCardFaceTexture(cfData, VARIATIONS[currentVariantKey]);
+        statusEl.textContent = `@${cfData.handle} · ${cfData.currentRating ?? 'Unrated'} · Real live data`;
+        srSummaryEl.textContent = `Codeforces ${cfData.handle}, rating ${cfData.currentRating}, ${cfData.uniqueProblemsSolved} problems solved, streak ${cfData.currentStreak} days.`;
+        const fbRating = document.getElementById('fallback-rating');
+        const fbMeta = document.getElementById('fallback-meta');
+        if (fbRating) fbRating.textContent = cfData.currentRating ?? 'Unrated';
+        if (fbMeta) fbMeta.textContent = `${cfData.uniqueProblemsSolved} solved · ${cfData.currentStreak}d streak`;
+      } catch (err) {
+        statusEl.textContent = `Could not load /api/codeforces: ${err.message}`;
+      }
+    }
+
+    loadRealCodeforces();
+  </script>
+</body>
+</html>

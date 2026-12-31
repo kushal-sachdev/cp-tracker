@@ -6,19 +6,51 @@
  * with large responsive cards, subtle platform glow, and faint navigation controls.
  */
 
+html,
+body {
+  overscroll-behavior-x: none;
+}
+
 .deck-viewport {
   position: relative;
   width: 100%;
   height: 100dvh;
   overflow: hidden;
+  overscroll-behavior-x: none;
   display: flex;
   align-items: center;
   justify-content: center;
-  background-color: var(--bg);
+  background-color: transparent;
+  z-index: 1;
+}
+
+/* MotionSites quiet stage-glow crossfade synced to the active front card */
+.deck-viewport::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse 62% 48% at 50% 48%,
+    var(--stage-glow),
+    transparent 74%
+  );
+  transition: background 0.55s var(--ease-out);
+}
+
+.studio-3d-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+  z-index: 0;
 }
 
 .card-deck-section {
   position: relative;
+  z-index: 2;
   width: 100%;
   height: 100%;
   overflow: hidden;
@@ -77,7 +109,9 @@
   );
   color: var(--text);
   border: var(--rule-hair) solid var(--deck-card-border);
-  box-shadow: var(--deck-shadow);
+  box-shadow:
+    inset 0 1px 0 var(--card-rim),
+    var(--deck-shadow);
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -93,12 +127,295 @@
 
 .card-deck__card[data-engaged='true'] {
   border-color: var(--deck-card-engaged-border);
-  box-shadow: var(--deck-shadow-active);
+  box-shadow:
+    inset 0 1px 0 var(--card-rim),
+    var(--deck-shadow-active);
+}
+
+.card-deck__card:focus:not(:focus-visible),
+.card-deck:focus:not(:focus-visible),
+.card-deck__arrow:focus:not(:focus-visible),
+.card-deck__dot:focus:not(:focus-visible) {
+  outline: none;
 }
 
 .card-deck__card:focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: 4px;
+}
+
+body.has-3d-slab-deck .card-deck__card,
+body.has-3d-slab-deck .card-deck__card--slab,
+body.has-3d-slab-deck .card-deck__card[data-engaged='true'] {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
+body.has-3d-slab-deck .card-deck__card > * {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Thick CSS 3D Glass Slab (Codeforces card) */
+.card-deck__card--slab {
+  overflow: visible;
+  background: transparent;
+  border: none;
+  padding: 0;
+  transform-style: preserve-3d;
+  box-shadow: none;
+}
+
+.card-deck__card--slab[data-engaged='true'] {
+  box-shadow: none;
+}
+
+.slab-surface {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  border-radius: var(--radius-card);
+  background-color: var(--slab-glass-bg);
+  backdrop-filter: blur(18px) saturate(135%);
+  border: var(--rule-hair) solid var(--deck-card-front-border);
+  box-shadow:
+    inset 0 2px 0 var(--slab-top-rim),
+    inset 0 0 0 1px var(--card-rim),
+    var(--deck-shadow-active);
+  padding: var(--space-lg);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  transform-style: preserve-3d;
+  overflow: hidden;
+}
+
+.slab-edge {
+  position: absolute;
+  pointer-events: none;
+  background: linear-gradient(180deg, var(--slab-edge-highlight), var(--slab-edge-bg));
+  box-shadow: inset 0 0 0 1px var(--card-rim);
+}
+
+.slab-edge--right {
+  top: 10px;
+  bottom: 10px;
+  right: 0;
+  width: 18px;
+  transform-origin: right center;
+  transform: rotateY(90deg);
+}
+
+.slab-edge--left {
+  top: 10px;
+  bottom: 10px;
+  left: 0;
+  width: 18px;
+  transform-origin: left center;
+  transform: rotateY(-90deg);
+}
+
+.slab-edge--top {
+  left: 10px;
+  right: 10px;
+  top: 0;
+  height: 18px;
+  background: linear-gradient(90deg, var(--slab-edge-bg), var(--slab-top-rim), var(--slab-edge-bg));
+  transform-origin: center top;
+  transform: rotateX(90deg);
+}
+
+.slab-edge--bottom {
+  left: 10px;
+  right: 10px;
+  bottom: 0;
+  height: 18px;
+  transform-origin: center bottom;
+  transform: rotateX(-90deg);
+}
+
+.slab-floor-reflection {
+  position: absolute;
+  left: 6%;
+  right: 6%;
+  bottom: -68px;
+  height: 54px;
+  border-radius: var(--radius-card);
+  background: linear-gradient(180deg, var(--slab-floor-reflect), transparent 82%);
+  filter: blur(8px);
+  transform: scaleY(-1) translateZ(-10px);
+  opacity: 0.72;
+  pointer-events: none;
+}
+
+.slab-contact-shadow {
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  bottom: -36px;
+  height: 30px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, var(--slab-floor-shadow), transparent 72%);
+  transform: rotateX(78deg) translateZ(-26px);
+  pointer-events: none;
+}
+
+.slab-glare {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: var(--glare-opacity, 0);
+  background: radial-gradient(
+    320px circle at var(--glare-x, 50%) var(--glare-y, 35%),
+    var(--slab-glare-color),
+    transparent 68%
+  );
+  transition: opacity var(--dur-short) var(--ease-out);
+  z-index: 5;
+}
+
+/* Multi-depth parallax layers inside the 3D slab */
+.slab-depth-bg {
+  position: absolute;
+  inset: -12%;
+  pointer-events: none;
+  background: radial-gradient(ellipse 70% 55% at 50% 18%, var(--glow-cf), transparent 70%);
+  transform: translateZ(-18px);
+}
+
+@keyframes crystalSpin {
+  0% {
+    transform: translate(-50%, -50%) translateZ(10px) rotateY(0deg) rotateX(10deg);
+  }
+  50% {
+    transform: translate(-50%, -50%) translateZ(10px) rotateY(180deg) rotateX(-8deg);
+  }
+  100% {
+    transform: translate(-50%, -50%) translateZ(10px) rotateY(360deg) rotateX(10deg);
+  }
+}
+
+.slab-crystal {
+  position: absolute;
+  left: 50%;
+  top: 43%;
+  width: 156px;
+  height: 156px;
+  z-index: 1;
+  color: var(--cf-color);
+  opacity: 0.52;
+  pointer-events: none;
+  transform: translate(-50%, -50%) translateZ(10px) rotateY(0deg) rotateX(10deg);
+  animation: crystalSpin 24s linear infinite;
+}
+
+.slab-crystal svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.slab-layer-header {
+  position: relative;
+  z-index: 4;
+  transform: translateZ(22px);
+}
+
+.slab-layer-hero {
+  position: relative;
+  z-index: 4;
+  padding-bottom: 0;
+  transform: translateZ(44px);
+}
+
+.slab-layer-sparkline {
+  position: relative;
+  z-index: 4;
+  transform: translateZ(30px);
+}
+
+.slab-layer-footer {
+  position: relative;
+  z-index: 4;
+  transform: translateZ(32px);
+}
+
+.slab-metallic-number {
+  color: var(--slab-metal-top);
+  text-shadow: 0 6px 24px var(--glow-cf);
+}
+
+.slab-sparkline-wrap {
+  width: 100%;
+  height: 44px;
+  margin-bottom: var(--space-xs);
+}
+
+.slab-sparkline-wrap[hidden] {
+  display: none;
+}
+
+.slab-sparkline-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.slab-mini-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-sm);
+  padding-top: var(--space-sm);
+  border-top: var(--rule-hair) solid var(--border);
+}
+
+.slab-mini-row[hidden] {
+  display: none;
+}
+
+.slab-mini-item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3xs);
+}
+
+.slab-mini-label {
+  font-size: var(--text-xs);
+  color: var(--muted);
+}
+
+.slab-mini-value {
+  font-family: var(--font-mono);
+  font-size: var(--text-lg);
+  font-weight: 400;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums slashed-zero;
+  color: var(--text);
+}
+
+@media (max-width: 640px) {
+  .slab-surface {
+    backdrop-filter: blur(8px);
+    padding: var(--space-md);
+  }
+
+  .slab-edge {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .slab-glare {
+    display: none;
+  }
+
+  .slab-crystal {
+    animation: none;
+  }
 }
 
 /* Depth tint overlay applied cleanly over background cards */

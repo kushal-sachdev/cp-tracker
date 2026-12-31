@@ -7,14 +7,21 @@
   <title>CP Dashboard</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Mono:wght@400;500&family=Host+Grotesk:wght@400;500&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500&family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://unpkg.com/lenis@1.3.27/dist/lenis.css">
+  <link rel="stylesheet" href="ghost-fibers.css" />
   <link rel="stylesheet" href="activity-ribbon.css" />
   <link rel="stylesheet" href="card-deck.css" />
   <link rel="stylesheet" href="intro-shatter.css" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
+  <!-- Permanent WebGL2 GhostFibers background behind intro, 3D cards, and open views -->
+  <div id="ghost-fibers-bg" class="ghost-fibers-container" aria-hidden="true">
+    <canvas id="ghost-fibers-canvas" class="ghost-fibers-canvas"></canvas>
+  </div>
+  <!-- Subtle SVG fractal-noise film grain to kill dark banding (MotionSites craft) -->
+  <div class="vault-grain" aria-hidden="true"></div>
   <!-- Full-screen dark glass intro (shown once per browser session over the live deck) -->
   <div
     id="intro-overlay"
@@ -24,13 +31,17 @@
     aria-label="Enter dashboard: Welcome to your competitive coding vault"
     hidden
   >
+    <canvas id="intro-3d-canvas" class="intro-3d-canvas" aria-hidden="true"></canvas>
     <canvas class="intro-canvas" aria-hidden="true"></canvas>
     <div class="intro-content">
-      <p class="intro-title">Welcome to your competitive coding vault</p>
+      <p class="intro-title">Welcome to your competitive <span class="intro-title-accent">coding vault</span></p>
       <p class="intro-hint">Click anywhere to enter</p>
     </div>
   </div>
   <main class="deck-viewport">
+    <!-- Three.js studio backdrop: soft studio lights, glossy floor, and drifting particles -->
+    <canvas id="studio-3d-canvas" class="studio-3d-canvas" aria-hidden="true"></canvas>
+
     <!-- Card-only landing stage: fills the viewport with no page scroll -->
     <section id="card-deck-section" class="card-deck-section" aria-label="Dashboard card navigation">
       <div
@@ -42,30 +53,68 @@
         tabindex="0"
       >
         <div class="card-deck__stage">
-          <!-- Deck Card 0: Codeforces -->
+          <!-- Deck Card 0: Codeforces (Full 3D Glass Slab with multi-depth parallax) -->
           <article
             id="deck-card-cf"
-            class="card-deck__card platform-cf"
+            class="card-deck__card card-deck__card--slab platform-cf"
             data-deck-card="codeforces"
             tabindex="0"
             aria-label="Codeforces card"
           >
-            <span class="card-deck__tint" aria-hidden="true"></span>
-            <div class="deck-card-top">
-              <span class="platform-tag platform-tag-cf">
-                <span class="platform-dot platform-dot-cf" aria-hidden="true"></span>Codeforces
-              </span>
-            </div>
+            <span class="slab-edge slab-edge--right" aria-hidden="true"></span>
+            <span class="slab-edge slab-edge--left" aria-hidden="true"></span>
+            <span class="slab-edge slab-edge--top" aria-hidden="true"></span>
+            <span class="slab-edge slab-edge--bottom" aria-hidden="true"></span>
+            <span class="slab-floor-reflection" aria-hidden="true"></span>
+            <span class="slab-contact-shadow" aria-hidden="true"></span>
 
-            <div class="deck-card-center">
-              <div id="cf-deck-loading" class="deck-status-pill" hidden>Loading&hellip;</div>
-              <div id="cf-deck-error" class="deck-status-pill deck-status-pill--error" role="alert" hidden>
-                Unavailable
-                <span id="cf-deck-error-msg" class="visually-hidden"></span>
+            <div class="slab-surface">
+              <span class="card-deck__tint" aria-hidden="true"></span>
+              <span class="slab-glare" aria-hidden="true"></span>
+              <span class="slab-depth-bg" aria-hidden="true"></span>
+
+              <div class="slab-crystal" aria-hidden="true">
+                <svg viewBox="0 0 140 140" fill="none">
+                  <polygon points="70,10 114,48 96,118 44,118 26,48" fill="var(--slab-crystal-facet)" stroke="var(--slab-crystal-stroke)" stroke-width="1.2" />
+                  <polygon points="70,10 114,48 70,66 26,48" fill="var(--slab-crystal-facet)" stroke="var(--slab-crystal-stroke)" stroke-width="1" />
+                  <polygon points="70,66 114,48 96,118" fill="none" stroke="var(--slab-crystal-stroke)" stroke-width="0.9" stroke-opacity="0.7" />
+                  <polygon points="70,66 26,48 44,118" fill="none" stroke="var(--slab-crystal-stroke)" stroke-width="0.9" stroke-opacity="0.7" />
+                  <line x1="70" y1="66" x2="70" y2="118" stroke="var(--slab-crystal-stroke)" stroke-width="0.9" stroke-opacity="0.6" />
+                </svg>
               </div>
-              <div id="cf-deck-body" class="deck-hero-metric" hidden>
-                <strong id="cf-deck-rating" class="deck-hero-number">--</strong>
-                <span class="deck-hero-caption">Current rating</span>
+
+              <div class="deck-card-top slab-layer-header">
+                <span class="platform-tag platform-tag-cf">
+                  <span class="platform-dot platform-dot-cf" aria-hidden="true"></span>Codeforces
+                </span>
+                <span id="cf-deck-rank-badge" class="rank-badge" hidden></span>
+              </div>
+
+              <div class="deck-card-center slab-layer-hero">
+                <div id="cf-deck-loading" class="deck-status-pill" hidden>Loading&hellip;</div>
+                <div id="cf-deck-error" class="deck-status-pill deck-status-pill--error" role="alert" hidden>
+                  Unavailable
+                  <span id="cf-deck-error-msg" class="visually-hidden"></span>
+                </div>
+                <div id="cf-deck-body" class="deck-hero-metric" hidden>
+                  <strong id="cf-deck-rating" class="deck-hero-number slab-metallic-number">--</strong>
+                  <span class="deck-hero-caption">Current rating</span>
+                </div>
+              </div>
+
+              <div id="cf-deck-sparkline-wrap" class="slab-sparkline-wrap slab-layer-sparkline" hidden>
+                <svg id="cf-deck-sparkline" class="slab-sparkline-svg" viewBox="0 0 240 44" preserveAspectRatio="none" aria-hidden="true"></svg>
+              </div>
+
+              <div id="cf-deck-mini-stats" class="slab-mini-row slab-layer-footer" hidden>
+                <div class="slab-mini-item">
+                  <span class="slab-mini-label">Solved</span>
+                  <strong id="cf-deck-solved" class="slab-mini-value">--</strong>
+                </div>
+                <div class="slab-mini-item">
+                  <span class="slab-mini-label">Streak</span>
+                  <strong id="cf-deck-streak" class="slab-mini-value">--</strong>
+                </div>
               </div>
             </div>
           </article>
@@ -187,40 +236,6 @@
           </article>
         </div>
 
-        <button
-          type="button"
-          class="card-deck__arrow card-deck__arrow--prev"
-          aria-label="Previous card"
-        >
-          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
-            <path
-              d="M15 5l-7 7 7 7"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            />
-          </svg>
-        </button>
-
-        <button
-          type="button"
-          class="card-deck__arrow card-deck__arrow--next"
-          aria-label="Next card"
-        >
-          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
-            <path
-              d="M9 5l7 7-7 7"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            />
-          </svg>
-        </button>
-
         <div class="card-deck__dots" role="tablist" aria-label="Dashboard deck cards"></div>
       </div>
     </section>
@@ -248,7 +263,13 @@
         <div class="detail-scroll-body">
 
       <!-- Full Section 0: Codeforces (Stats + Past Contests) -->
-      <div id="panel-codeforces" class="detail-panel" hidden>
+      <div id="panel-codeforces" class="detail-panel detail-panel--smoked" hidden>
+        <div class="open-hero-banner open-hero-banner--smoked">
+          <div class="open-hero-copy">
+            <strong id="cf-open-hero-num" class="open-hero-number">--</strong>
+            <span id="cf-open-hero-sub" class="open-hero-sub">Loading Codeforces stats&hellip;</span>
+          </div>
+        </div>
         <div class="profile-header">
           <div class="profile-identity">
             <span class="platform-tag platform-tag-cf">
@@ -274,6 +295,7 @@
         </div>
 
         <div id="dashboard" class="card-stats-body" hidden>
+          <div id="cf-open-rating-chart" class="ribbon-slot cf-open-chart"></div>
           <div class="stats-grid detail-stats-grid">
             <div class="stat-card">
               <span class="stat-label">Current rating</span>
@@ -339,6 +361,19 @@
 
       <!-- Full Section 1: LeetCode (Stats + Past Contests) -->
       <div id="panel-leetcode" class="detail-panel" hidden>
+        <div class="open-hero-banner">
+          <div class="open-hero-copy">
+            <span class="open-hero-label">LeetCode Progress</span>
+            <strong id="lc-open-hero-num" class="open-hero-number">--</strong>
+            <span id="lc-open-hero-sub" class="open-hero-sub">Loading LeetCode stats&hellip;</span>
+          </div>
+          <div class="open-hero-crystal" aria-hidden="true">
+            <svg viewBox="0 0 140 140" fill="none">
+              <polygon points="70,10 118,40 118,100 70,130 22,100 22,40" fill="currentColor" fill-opacity="0.18" stroke="currentColor" stroke-width="1.5" />
+              <polygon points="70,10 98,55 70,92 42,55" fill="currentColor" fill-opacity="0.22" stroke="currentColor" stroke-width="1.1" />
+            </svg>
+          </div>
+        </div>
         <div class="profile-header">
           <div class="profile-identity">
             <span class="platform-tag platform-tag-lc">
@@ -416,6 +451,19 @@
 
       <!-- Full Section 2: CodeChef (Stats + Past Contests) -->
       <div id="panel-codechef" class="detail-panel" hidden>
+        <div class="open-hero-banner">
+          <div class="open-hero-copy">
+            <span class="open-hero-label">CodeChef Rating</span>
+            <strong id="cc-open-hero-num" class="open-hero-number">--</strong>
+            <span id="cc-open-hero-sub" class="open-hero-sub">Loading CodeChef stats&hellip;</span>
+          </div>
+          <div class="open-hero-crystal" aria-hidden="true">
+            <svg viewBox="0 0 140 140" fill="none">
+              <polygon points="70,12 114,38 124,84 94,124 46,124 16,84 26,38" fill="currentColor" fill-opacity="0.18" stroke="currentColor" stroke-width="1.5" />
+              <polygon points="70,32 102,68 70,108 38,68" fill="currentColor" fill-opacity="0.22" stroke="currentColor" stroke-width="1.1" />
+            </svg>
+          </div>
+        </div>
         <div class="profile-header">
           <div class="profile-identity">
             <span class="platform-tag platform-tag-cc">
@@ -504,6 +552,19 @@
 
       <!-- Full Section 3: Upcoming Contests -->
       <div id="panel-upcoming" class="detail-panel" hidden>
+        <div class="open-hero-banner">
+          <div class="open-hero-copy">
+            <span class="open-hero-label">Upcoming Contests</span>
+            <strong id="upcoming-open-hero-num" class="open-hero-number">--</strong>
+            <span id="upcoming-open-hero-sub" class="open-hero-sub">Checking Codeforces, LeetCode, CodeChef&hellip;</span>
+          </div>
+          <div class="open-hero-crystal" aria-hidden="true">
+            <svg viewBox="0 0 140 140" fill="none">
+              <polygon points="70,6 104,70 70,134 36,70" fill="currentColor" fill-opacity="0.2" stroke="currentColor" stroke-width="1.5" />
+              <line x1="36" y1="70" x2="104" y2="70" stroke="currentColor" stroke-width="1.1" />
+            </svg>
+          </div>
+        </div>
         <div id="upcoming-contests-section">
           <div class="progress-header">
             <h3>All Upcoming Contests</h3>
@@ -572,6 +633,20 @@
 
       <!-- Full Section 4: My Progress -->
       <div id="panel-progress" class="detail-panel" hidden>
+        <div class="open-hero-banner">
+          <div class="open-hero-copy">
+            <span class="open-hero-label">My Progress</span>
+            <strong id="progress-open-hero-num" class="open-hero-number">--</strong>
+            <span id="progress-open-hero-sub" class="open-hero-sub">Combined solved problems</span>
+          </div>
+          <div class="open-hero-crystal" aria-hidden="true">
+            <svg viewBox="0 0 140 140" fill="none">
+              <polygon points="44,16 96,16 116,44 116,96 96,124 44,124 24,96 24,44" fill="currentColor" fill-opacity="0.18" stroke="currentColor" stroke-width="1.5" />
+              <line x1="44" y1="16" x2="44" y2="124" stroke="currentColor" stroke-width="1" />
+              <line x1="96" y1="16" x2="96" y2="124" stroke="currentColor" stroke-width="1" />
+            </svg>
+          </div>
+        </div>
         <!-- Combined solved and best streak summary (inside My Progress) -->
         <div class="summary-grid" aria-label="Overall summary">
           <article class="summary-card">
@@ -677,6 +752,17 @@
   <script src="activity-ribbon.js"></script>
   <script src="reminders.js"></script>
   <script src="intro-shatter.js"></script>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"
+      }
+    }
+  </script>
+  <script type="module" src="slab-deck-3d.js"></script>
+  <script type="module" src="intro-three.js"></script>
+  <script src="ghost-fibers.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

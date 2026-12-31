@@ -310,8 +310,13 @@
     let rafId = 0;
 
     overlayEl.hidden = false;
-    if (typeof overlayEl.focus === 'function') {
-      overlayEl.focus({ preventScroll: true });
+    if (!isReducedMotion() && typeof window !== 'undefined') {
+      if (window.__ghostFibers && typeof window.__ghostFibers.setReveal === 'function') {
+        window.__ghostFibers.setReveal(false);
+      }
+      if (window.__slabDeck3D && typeof window.__slabDeck3D.setRevealProgress === 'function') {
+        window.__slabDeck3D.setRevealProgress(0);
+      }
     }
 
     function finishIntro() {
@@ -362,10 +367,97 @@
         return;
       }
 
-      overlayEl.classList.add('is-shattering');
-
       const cracks = buildCrackLines(width, height, ox, oy);
       const shards = buildShardMesh(width, height, ox, oy, isMobile);
+
+      // Use Three.js 3D extruded glass shatter when available
+      if (typeof window !== 'undefined' && window.__introThree && typeof window.__introThree.startShatter === 'function') {
+        // Hide HTML text immediately so snapshotTex never doubles with the DOM text
+        overlayEl.classList.add('is-shattering-text');
+        const crackSpreadMs = 500;
+        const holdMs = 150;
+        const breakAtMs = crackSpreadMs + holdMs;
+        const webRadii = isMobile ? [40, 96, 175, 290] : [48, 114, 210, 340, 500];
+
+        window.__introThree.startShatter({
+          shards: shards.map((s) => s.poly),
+          originX: ox,
+          originY: oy,
+          width,
+          height,
+          holdMs: breakAtMs,
+          totalMs: 3000,
+          onComplete: finishIntro,
+        });
+
+        const crackStart = performance.now();
+        function drawWebCracks(now) {
+          const elapsedMs = now - crackStart;
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          ctx.clearRect(0, 0, width, height);
+
+          if (elapsedMs >= breakAtMs) {
+            overlayEl.classList.add('is-shattering');
+            return;
+          }
+
+          const progress = Math.min(1, elapsedMs / crackSpreadMs);
+          ctx.save();
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+
+          // Radial primary spider-web cracks
+          for (const ray of cracks) {
+            const count = Math.max(2, Math.ceil(ray.length * progress));
+            ctx.beginPath();
+            ctx.moveTo(ray[0].x, ray[0].y);
+            for (let k = 1; k < count; k += 1) {
+              ctx.lineTo(ray[k].x, ray[k].y);
+            }
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+            ctx.lineWidth = 1.6;
+            ctx.stroke();
+          }
+
+          // Concentric spider-web cross-fractures between rays
+          for (let rIdx = 0; rIdx < webRadii.length; rIdx += 1) {
+            const r = webRadii[rIdx];
+            const ringProgress = Math.max(0, Math.min(1, (progress - rIdx * 0.12) / 0.45));
+            if (ringProgress <= 0) continue;
+            ctx.beginPath();
+            const segs = cracks.length;
+            for (let s = 0; s <= segs; s += 1) {
+              const ray = cracks[s % segs];
+              const pt = ray[Math.min(ray.length - 1, Math.max(1, Math.floor((r / Math.max(width, height)) * ray.length * 1.4)))];
+              const px = ox + (pt.x - ox) * 0.55 + Math.cos((s / segs) * Math.PI * 2) * r * 0.45;
+              const py = oy + (pt.y - oy) * 0.55 + Math.sin((s / segs) * Math.PI * 2) * r * 0.45;
+              if (s === 0) ctx.moveTo(px, py);
+              else ctx.lineTo(px, py);
+            }
+            ctx.strokeStyle = `rgba(226, 232, 240, ${0.55 * ringProgress})`;
+            ctx.lineWidth = 1.1;
+            ctx.stroke();
+          }
+
+          // Crisp white impact flash during crack + 150ms hold
+          const flash = ctx.createRadialGradient(ox, oy, 0, ox, oy, 54 * progress + 10);
+          flash.addColorStop(0, 'rgba(255, 255, 255, 0.65)');
+          flash.addColorStop(0.45, 'rgba(226, 232, 240, 0.24)');
+          flash.addColorStop(1, 'rgba(255, 255, 255, 0)');
+          ctx.fillStyle = flash;
+          ctx.beginPath();
+          ctx.arc(ox, oy, 68, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+
+          rafId = requestAnimationFrame(drawWebCracks);
+        }
+
+        rafId = requestAnimationFrame(drawWebCracks);
+        return;
+      }
+
+      overlayEl.classList.add('is-shattering');
 
       const crackDuration = 0.26;
       const totalDuration = 1.42;

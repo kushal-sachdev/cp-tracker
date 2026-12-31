@@ -41,20 +41,34 @@
    */
   function computeDepthTarget(d, cfg) {
     const az = Math.abs(d);
-    const tx = d * cfg.spread || 0;
-    const tz = az === 0 ? 0 : -cfg.depth * az;
+    const tx = cfg.curvedArc
+      ? Math.sin(d * 0.56) * (cfg.arcRadius || 580)
+      : d * cfg.spread || 0;
+    const tz = cfg.curvedArc
+      ? -(1 - Math.cos(d * 0.56)) * (cfg.arcDepth || 440) - (az === 0 ? 0 : 36)
+      : az === 0
+        ? 0
+        : -cfg.depth * az;
     const ty = az * cfg.arcDrop || 0;
-    const ry = cfg.tilt * clamp(d, -1.25, 1.25) || 0;
+    const ry = cfg.curvedArc
+      ? clamp(-d * (cfg.tilt || 35), -52, 52)
+      : cfg.tilt * clamp(d, -1.25, 1.25) || 0;
 
     let opacity = 1;
     if (az > cfg.visibleCards) {
       opacity = Math.max(0, 1 - (az - cfg.visibleCards) * 1.5);
     }
 
-    const brightness = Math.max(0.56, 1 - az * cfg.falloff);
+    const brightness = Math.max(0.76, 1 - az * cfg.falloff);
     const blur =
-      cfg.blur > 0 ? Math.min(cfg.blur, (az / Math.max(1, cfg.visibleCards)) * cfg.blur) : 0;
-    const tint = clamp(az * cfg.falloff * 0.8, 0, 0.36);
+      cfg.blur > 0
+        ? cfg.curvedArc
+          ? az > 1.15
+            ? Math.min(cfg.blur, ((az - 1.15) / Math.max(1, cfg.visibleCards)) * cfg.blur)
+            : 0
+          : Math.min(cfg.blur, (az / Math.max(1, cfg.visibleCards)) * cfg.blur)
+        : 0;
+    const tint = clamp(az * cfg.falloff * 0.55, 0, 0.18);
 
     return {
       tx,
@@ -82,17 +96,21 @@
       cardWidth = 308,
       cardHeight = 346,
       responsiveSize = false,
+      curvedArc = false,
+      arcRadius = 580,
+      arcDepth = 440,
       depth = 175,
       spread = 165,
-      tilt = 18,
+      tilt = 35,
       perspective = 1400,
       visibleCards = 2.4,
-      falloff = 0.14,
-      blur = 1.8,
+      falloff = 0.11,
+      blur = 0.9,
       pushDistance = 68,
       hoverScale = 1.04,
-      duration = 560,
-      arcDrop = 6,
+      maxMouseTilt = 12,
+      duration = 900,
+      arcDrop = 8,
       loop = true,
       onActiveChange,
       onOpenCard,
@@ -131,13 +149,18 @@
     let effectiveCardHeight = cardHeight;
     let deckScale = 1;
     let effectiveSpread = spread;
+    let effectiveArcRadius = arcRadius;
     let effectivePush = pushDistance;
+    let mouseTiltX = 0;
+    let mouseTiltY = 0;
+    let pointerOverFront = false;
     let suspended = false;
     let destroyed = false;
     let lastInputWasKeyboard = false;
     let suppressClickUntil = 0;
 
     let carouselTween = null;
+    let glideVel = 0;
     let springRaf = 0;
     let lastFrameTime = 0;
     let dragState = null;
@@ -164,6 +187,10 @@
         brightness: base.brightness,
         blur: base.blur,
         tint: base.tint,
+        rx: 0,
+        vrx: 0,
+        tiltRy: 0,
+        vtiltRy: 0,
         vtx: 0,
         vty: 0,
         vtz: 0,
@@ -218,6 +245,7 @@
       }
       const maxWingSpace = Math.max(48, (width - effectiveCardWidth * deckScale * 0.44) / 2);
       effectiveSpread = Math.min(spread, maxWingSpace);
+      effectiveArcRadius = Math.min(arcRadius, Math.max(290, width * 0.46));
       effectivePush = Math.min(pushDistance, Math.max(24, effectiveSpread * 0.42));
     }
 
@@ -248,7 +276,9 @@
     function applyBodyToDom(i, body, depthOpacity, shown, zIndex, engaged) {
       if (suspended) return;
       const cardEl = cardEls[i];
-      cardEl.style.transform = `translate(-50%, -50%) scale(${(deckScale * Math.max(0.2, body.scale)).toFixed(4)}) translate3d(${body.tx.toFixed(2)}px, ${body.ty.toFixed(2)}px, ${body.tz.toFixed(2)}px) rotateY(${body.ry.toFixed(3)}deg)`;
+      const rx = body.rx || 0;
+      const totalRy = body.ry + (body.tiltRy || 0);
+      cardEl.style.transform = `translate(-50%, -50%) scale(${(deckScale * Math.max(0.2, body.scale)).toFixed(4)}) translate3d(${body.tx.toFixed(2)}px, ${body.ty.toFixed(2)}px, ${body.tz.toFixed(2)}px) rotateX(${rx.toFixed(3)}deg) rotateY(${totalRy.toFixed(3)}deg)`;
       cardEl.style.opacity = depthOpacity.toFixed(3);
       cardEl.style.filter = `brightness(${body.brightness.toFixed(3)}) blur(${Math.max(0, body.blur).toFixed(2)}px)`;
       cardEl.style.zIndex = String(zIndex);
@@ -262,6 +292,9 @@
 
     function getCardTargets(engaged) {
       const cfg = {
+        curvedArc,
+        arcRadius: effectiveArcRadius,
+        arcDepth,
         depth,
         spread: effectiveSpread,
         tilt,
@@ -280,6 +313,8 @@
         let targetY = base.ty;
         let targetZ = base.tz;
         let targetRy = base.ry;
+        let targetRx = 0;
+        let targetTiltRy = 0;
         let targetScale = base.scale;
         let targetBrightness = base.brightness;
         let targetBlur = base.blur;
@@ -290,15 +325,18 @@
           if (i === engaged) {
             const isFrontResting = Math.abs(d) < 0.15;
             targetY = 0;
-            targetZ = isFrontResting ? 14 : 34;
+            targetZ = isFrontResting ? 18 : 38;
             targetRy = 0;
+            if (isFrontResting && pointerOverFront && !isReducedMotion()) {
+              targetRx = mouseTiltX;
+              targetTiltRy = mouseTiltY;
+            }
             targetScale = isFrontResting ? 1.02 : hoverScale;
             targetBrightness = 1;
             targetBlur = 0;
             targetTint = 0;
             zIndex = 2300;
           } else {
-            // Use visual screen order (d - engagedOffset) so left cards slide left & right cards slide right.
             const side = Math.sign(d - engagedOffset);
             targetX = base.tx + side * effectivePush;
           }
@@ -310,6 +348,8 @@
           targetY,
           targetZ,
           targetRy,
+          targetRx,
+          targetTiltRy,
           targetScale,
           targetBrightness,
           targetBlur,
@@ -329,12 +369,24 @@
         b.ty = t.targetY;
         b.tz = t.targetZ;
         b.ry = t.targetRy;
+        b.rx = t.targetRx || 0;
+        b.tiltRy = t.targetTiltRy || 0;
         b.scale = t.targetScale;
         b.brightness = t.targetBrightness;
         b.blur = t.targetBlur;
         b.tint = t.targetTint;
-        b.vtx = b.vty = b.vtz = b.vry = b.vscale = b.vbrightness = b.vblur = b.vtint = 0;
+        b.vtx = b.vty = b.vtz = b.vry = b.vrx = b.vtiltRy = b.vscale = b.vbrightness = b.vblur = b.vtint = 0;
         applyBodyToDom(i, b, t.opacity, t.shown, t.zIndex, i === engaged);
+      }
+      if (typeof window !== 'undefined' && window.__slabDeck3D) {
+        const activeBody = bodies[activeIndex];
+        window.__slabDeck3D.setDeckPose(
+          activeIndex,
+          pos,
+          hoveredIndex,
+          activeBody ? activeBody.rx : 0,
+          activeBody ? activeBody.tiltRy : 0
+        );
       }
     }
 
@@ -350,11 +402,30 @@
         const elapsed = now - carouselTween.startTime;
         const progress =
           carouselTween.durationMs > 0 ? clamp(elapsed / carouselTween.durationMs, 0, 1) : 1;
-        const eased = 1 - (1 - progress) ** 3; // power3.out
+        const c1 = 1.05;
+        const c3 = c1 + 1;
+        const eased = progress >= 1 ? 1 : 1 + c3 * (progress - 1) ** 3 + c1 * (progress - 1) ** 2; // subtle overshoot
         pos = carouselTween.from + (carouselTween.to - carouselTween.from) * eased;
         if (progress >= 1) {
           pos = loop ? ((carouselTween.to % count) + count) % count : carouselTween.to;
           carouselTween = null;
+        } else {
+          carouselRunning = true;
+        }
+      } else if (Math.abs(glideVel) > 0.01) {
+        pos += glideVel * dt;
+        glideVel *= Math.exp(-4.2 * dt);
+        const nearest = loop ? ((Math.round(pos) % count) + count) % count : clamp(Math.round(pos), 0, count - 1);
+        if (nearest !== activeIndex) {
+          activeIndex = nearest;
+          syncAriaAndDots();
+          if (typeof onActiveChange === 'function') {
+            onActiveChange(activeIndex, cardEls[activeIndex]);
+          }
+        }
+        if (Math.abs(glideVel) < 0.45) {
+          glideVel = 0;
+          setFocus(Math.round(pos), true);
         } else {
           carouselRunning = true;
         }
@@ -388,6 +459,15 @@
           [b.ty, b.vty] = stepSpring(b.ty, b.vty, t.targetY, stiffness, damping, h);
           [b.tz, b.vtz] = stepSpring(b.tz, b.vtz, t.targetZ, stiffness, damping, h);
           [b.ry, b.vry] = stepSpring(b.ry, b.vry, t.targetRy, stiffness, damping, h);
+          [b.rx, b.vrx] = stepSpring(b.rx, b.vrx, t.targetRx || 0, stiffness, damping, h);
+          [b.tiltRy, b.vtiltRy] = stepSpring(
+            b.tiltRy,
+            b.vtiltRy,
+            t.targetTiltRy || 0,
+            stiffness,
+            damping,
+            h
+          );
           [b.scale, b.vscale] = stepSpring(b.scale, b.vscale, t.targetScale, stiffness, damping, h);
           [b.brightness, b.vbrightness] = stepSpring(
             b.brightness,
@@ -406,14 +486,29 @@
           Math.abs(b.vty) +
           Math.abs(b.vtz) +
           Math.abs(b.vry) +
+          Math.abs(b.vrx) +
+          Math.abs(b.vtiltRy) +
           Math.abs(b.vscale) * 100 +
           Math.abs(t.targetX - b.tx) +
           Math.abs(t.targetY - b.ty) +
           Math.abs(t.targetZ - b.tz) +
           Math.abs(t.targetRy - b.ry) +
+          Math.abs((t.targetRx || 0) - b.rx) +
+          Math.abs((t.targetTiltRy || 0) - b.tiltRy) +
           Math.abs(t.targetScale - b.scale) * 100;
 
         applyBodyToDom(i, b, t.opacity, t.shown, t.zIndex, i === engaged);
+      }
+
+      if (typeof window !== 'undefined' && window.__slabDeck3D) {
+        const activeBody = bodies[activeIndex];
+        window.__slabDeck3D.setDeckPose(
+          activeIndex,
+          pos,
+          hoveredIndex,
+          activeBody ? activeBody.rx : 0,
+          activeBody ? activeBody.tiltRy : 0
+        );
       }
 
       if (
@@ -445,6 +540,7 @@
       const shouldAnimate = animate && !isReducedMotion() && typeof requestAnimationFrame === 'function';
 
       if (shouldAnimate) {
+        glideVel = 0;
         carouselTween = {
           from: pos,
           to: pos + delta,
@@ -618,10 +714,40 @@
 
       if (event.pointerType === 'mouse' || !event.pointerType) {
         const nextHover = pickHoverCard(event.clientX, event.clientY);
+        let needsWake = false;
         if (nextHover !== hoveredIndex) {
           hoveredIndex = nextHover;
-          wakeLoop();
+          needsWake = true;
         }
+        const activeCard = cardEls[activeIndex];
+        const isDesktop = typeof window === 'undefined' || (window.innerWidth || 1280) > 640;
+        if (
+          nextHover === activeIndex &&
+          activeCard &&
+          typeof activeCard.getBoundingClientRect === 'function' &&
+          isDesktop &&
+          !isReducedMotion()
+        ) {
+          const rect = activeCard.getBoundingClientRect();
+          if (rect.width > 0 && rect.height > 0) {
+            const nx = clamp(((event.clientX - rect.left) / rect.width - 0.5) * 2, -1, 1);
+            const ny = clamp(((event.clientY - rect.top) / rect.height - 0.5) * 2, -1, 1);
+            mouseTiltY = nx * maxMouseTilt;
+            mouseTiltX = -ny * maxMouseTilt;
+            pointerOverFront = true;
+            activeCard.style.setProperty('--glare-x', `${((nx * 0.5 + 0.5) * 100).toFixed(1)}%`);
+            activeCard.style.setProperty('--glare-y', `${((ny * 0.5 + 0.5) * 100).toFixed(1)}%`);
+            activeCard.style.setProperty('--glare-opacity', '1');
+            needsWake = true;
+          }
+        } else if (pointerOverFront) {
+          pointerOverFront = false;
+          mouseTiltX = 0;
+          mouseTiltY = 0;
+          if (activeCard) activeCard.style.setProperty('--glare-opacity', '0');
+          needsWake = true;
+        }
+        if (needsWake) wakeLoop();
       }
     }
 
@@ -633,20 +759,35 @@
 
       if (finished.moved) {
         const stepPx = Math.max(cardWidth * 0.55 * deckScale, 60);
-        const throwDelta = clamp((-finished.v * 160) / stepPx, -0.85, 0.85);
-        const target = Math.round(pos + throwDelta);
+        const releaseVel = clamp((-finished.v * 1000) / stepPx, -12, 12);
         const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
         suppressClickUntil = now + 180;
-        setFocus(target, true);
+        if (Math.abs(releaseVel) >= 1.1 && !isReducedMotion()) {
+          carouselTween = null;
+          glideVel = releaseVel;
+          wakeLoop();
+        } else {
+          setFocus(Math.round(pos), true);
+        }
       }
     }
 
     function onStagePointerLeave() {
       if (dragState && dragState.moved) return;
+      let needsWake = false;
       if (hoveredIndex !== -1) {
         hoveredIndex = -1;
-        wakeLoop();
+        needsWake = true;
       }
+      if (pointerOverFront) {
+        pointerOverFront = false;
+        mouseTiltX = 0;
+        mouseTiltY = 0;
+        const activeCard = cardEls[activeIndex];
+        if (activeCard) activeCard.style.setProperty('--glare-opacity', '0');
+        needsWake = true;
+      }
+      if (needsWake) wakeLoop();
     }
 
     function onStageClick(event) {
@@ -793,13 +934,65 @@
       reducedQuery.addEventListener('change', onReducedChange);
     }
 
-    // Attach listeners cleanly (note: NO wheel listener so page scroll works normally).
+    let wheelSnapTimer = 0;
+    let lastWheelTime = 0;
+    let wheelVel = 0;
+
+    function onRootWheel(event) {
+      if (suspended || count < 2) return;
+      const absX = Math.abs(event.deltaX);
+      const absY = Math.abs(event.deltaY);
+      const raw = absX >= absY ? event.deltaX : event.deltaY;
+      if (Math.abs(raw) < 0.5) return;
+
+      event.preventDefault();
+      carouselTween = null;
+      glideVel = 0;
+
+      const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      const dtSec = lastWheelTime ? Math.max((now - lastWheelTime) / 1000, 0.008) : 0.016;
+      lastWheelTime = now;
+
+      const delta = event.deltaMode === 1 ? raw * 24 : raw;
+      const stepDelta = delta / (cardWidth * 0.72);
+      pos += stepDelta;
+      wheelVel = clamp(stepDelta / dtSec, -14, 14);
+
+      const nearest = loop ? ((Math.round(pos) % count) + count) % count : clamp(Math.round(pos), 0, count - 1);
+      if (nearest !== activeIndex) {
+        activeIndex = nearest;
+        syncAriaAndDots();
+        if (typeof onActiveChange === 'function') {
+          onActiveChange(activeIndex, cardEls[activeIndex]);
+        }
+      }
+      wakeLoop();
+
+      if (wheelSnapTimer) clearTimeout(wheelSnapTimer);
+      if (typeof setTimeout === 'function') {
+        wheelSnapTimer = setTimeout(() => {
+          wheelSnapTimer = 0;
+          lastWheelTime = 0;
+          if (Math.abs(wheelVel) >= 1.1 && !isReducedMotion()) {
+            glideVel = wheelVel * 0.55;
+            wheelVel = 0;
+            wakeLoop();
+          } else {
+            wheelVel = 0;
+            setFocus(Math.round(pos), true);
+          }
+        }, 90);
+      }
+    }
+
+    // Attach listeners cleanly (horizontal trackpad swipe only; vertical wheel untouched).
     stageEl.addEventListener('pointerdown', onStagePointerDown);
     stageEl.addEventListener('pointermove', onStagePointerMove);
     stageEl.addEventListener('pointerup', onStagePointerUpOrCancel);
     stageEl.addEventListener('pointercancel', onStagePointerUpOrCancel);
     stageEl.addEventListener('pointerleave', onStagePointerLeave);
     stageEl.addEventListener('click', onStageClick);
+    rootEl.addEventListener('wheel', onRootWheel, { passive: false });
     rootEl.addEventListener('keydown', onRootKeyDown);
     rootEl.addEventListener('focusin', onFocusIn);
     rootEl.addEventListener('focusout', onFocusOut);
@@ -836,6 +1029,12 @@
         }
       },
       focusActiveCard() {
+        if (!lastInputWasKeyboard) {
+          if (typeof document !== 'undefined' && document.activeElement && typeof document.activeElement.blur === 'function') {
+            document.activeElement.blur();
+          }
+          return;
+        }
         const card = cardEls[activeIndex];
         if (card && typeof card.focus === 'function') {
           card.focus({ preventScroll: true });
@@ -874,6 +1073,8 @@
         stageEl.removeEventListener('pointercancel', onStagePointerUpOrCancel);
         stageEl.removeEventListener('pointerleave', onStagePointerLeave);
         stageEl.removeEventListener('click', onStageClick);
+        if (wheelSnapTimer) clearTimeout(wheelSnapTimer);
+        rootEl.removeEventListener('wheel', onRootWheel);
         rootEl.removeEventListener('keydown', onRootKeyDown);
         rootEl.removeEventListener('focusin', onFocusIn);
         rootEl.removeEventListener('focusout', onFocusOut);

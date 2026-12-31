@@ -1,0 +1,18 @@
+.ghost-fibers-container {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+  background: radial-gradient(ellipse 90% 70% at 50% 42%, var(--fibers-bg-top) 0%, var(--fibers-bg-mid) 65%, var(--fibers-bg-edge) 100%);
+}
+
+.ghost-fibers-canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
