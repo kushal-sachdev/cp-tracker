@@ -262,6 +262,156 @@ let selectedReminderContest = null;
 let lastRemindButtonEl = null;
 let streakReminderTimer = null;
 
+/* ---------------- GSAP Subtle Animations ---------------- */
+
+let hasPlayedEntrance = false;
+let initialLoadAnimationsDone = false;
+let gsapMatchMedia = null;
+const animatedCountKeys = new Set();
+const activeCountTweens = new Map();
+
+function prefersReducedMotion() {
+  return (
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  );
+}
+
+function isMobileViewport() {
+  return (
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(max-width: 767px)').matches
+  );
+}
+
+/**
+ * Plays a subtle, one-time fade + slide entrance for top-level cards using GSAP matchMedia.
+ * Does not touch individual .card-deck__card elements so it never fights card-deck.js.
+ */
+function initGsapAnimations() {
+  if (typeof gsap === 'undefined' || hasPlayedEntrance) {
+    return;
+  }
+
+  if (typeof gsap.matchMedia === 'function' && !gsapMatchMedia) {
+    gsapMatchMedia = gsap.matchMedia();
+    gsapMatchMedia.add(
+      {
+        isMobile: '(max-width: 767px)',
+        reduceMotion: '(prefers-reduced-motion: reduce)',
+      },
+      (context) => {
+        if (hasPlayedEntrance) return;
+        hasPlayedEntrance = true;
+
+        const { isMobile, reduceMotion } = context.conditions || {};
+        if (reduceMotion) return;
+
+        gsap.from(['.summary-card', '.card-deck-section', '#streak-reminder-section'], {
+          autoAlpha: 0,
+          y: isMobile ? 12 : 18,
+          duration: isMobile ? 0.36 : 0.48,
+          stagger: isMobile ? 0.05 : 0.07,
+          ease: 'power2.out',
+          clearProps: 'transform,opacity,visibility',
+        });
+      }
+    );
+    return;
+  }
+
+  hasPlayedEntrance = true;
+  if (prefersReducedMotion()) return;
+
+  const mobile = isMobileViewport();
+  gsap.from(['.summary-card', '.card-deck-section', '#streak-reminder-section'], {
+    autoAlpha: 0,
+    y: mobile ? 12 : 18,
+    duration: mobile ? 0.36 : 0.48,
+    stagger: mobile ? 0.05 : 0.07,
+    ease: 'power2.out',
+    clearProps: 'transform,opacity,visibility',
+  });
+}
+
+/**
+ * Tracks pointer position on SpotlightCard surfaces (.summary-card, .stat-card, .card-deck__card).
+ * Disabled for coarse touch pointers and prefers-reduced-motion.
+ */
+function initSpotlightCards() {
+  if (typeof document === 'undefined' || prefersReducedMotion()) return;
+
+  const SPOTLIGHT_SELECTOR = '.summary-card, .stat-card, .card-deck__card';
+  document.addEventListener('pointermove', (event) => {
+    if (event.pointerType === 'touch' || prefersReducedMotion()) return;
+    const card = event.target && typeof event.target.closest === 'function'
+      ? event.target.closest(SPOTLIGHT_SELECTOR)
+      : null;
+    if (!card) return;
+    const rect = card.getBoundingClientRect();
+    card.style.setProperty('--spot-x', `${Math.round(event.clientX - rect.left)}px`);
+    card.style.setProperty('--spot-y', `${Math.round(event.clientY - rect.top)}px`);
+  });
+}
+
+/**
+ * Counts a numeric rating or solved value up on first load, always ending on the exact real value.
+ * Skips animation on subsequent refreshes or when prefers-reduced-motion is enabled.
+ */
+function setAnimatedNumber(el, key, targetValue, { fromCurrent = false, keepKeyOpen = false, suffix = '' } = {}) {
+  if (!el) return;
+  const numeric = Number(targetValue);
+  if (!Number.isFinite(numeric)) {
+    el.textContent = `${targetValue}${suffix}`;
+    return;
+  }
+
+  const finalValue = Math.round(numeric);
+  const existingTween = activeCountTweens.get(key);
+  if (existingTween && typeof existingTween.kill === 'function') {
+    existingTween.kill();
+    activeCountTweens.delete(key);
+  }
+
+  if (
+    initialLoadAnimationsDone ||
+    (!keepKeyOpen && animatedCountKeys.has(key)) ||
+    typeof gsap === 'undefined' ||
+    prefersReducedMotion()
+  ) {
+    el.textContent = `${finalValue}${suffix}`;
+    return;
+  }
+
+  if (!keepKeyOpen) {
+    animatedCountKeys.add(key);
+  }
+
+  const parsedCurrent = fromCurrent ? parseInt(el.textContent, 10) : 0;
+  const startValue = Number.isFinite(parsedCurrent) ? parsedCurrent : 0;
+  if (startValue === finalValue) {
+    el.textContent = `${finalValue}${suffix}`;
+    return;
+  }
+
+  const counter = { value: startValue };
+  const tween = gsap.to(counter, {
+    value: finalValue,
+    duration: isMobileViewport() ? 0.55 : 0.75,
+    ease: 'power2.out',
+    onUpdate() {
+      el.textContent = `${Math.round(counter.value)}${suffix}`;
+    },
+    onComplete() {
+      el.textContent = `${finalValue}${suffix}`;
+      activeCountTweens.delete(key);
+    },
+  });
+  activeCountTweens.set(key, tween);
+}
+
 /**
  * Updates the top summary row using ONLY real data from platforms that loaded.
  * Never invents combined numbers or sums streaks together.
@@ -285,7 +435,10 @@ function updateSummaryRow() {
       : 'No platform solved counts loaded';
   } else {
     const totalSolved = solvedLoaded.reduce((sum, item) => sum + item.solved, 0);
-    summaryTotalSolvedEl.textContent = totalSolved;
+    setAnimatedNumber(summaryTotalSolvedEl, 'summary-total-solved', totalSolved, {
+      fromCurrent: true,
+      keepKeyOpen: true,
+    });
 
     const parts = solvedLoaded.map((item) => `${item.short} ${item.solved}`);
     const note = parts.join(' · ');
@@ -397,12 +550,46 @@ function openDetailPanel(panelKey, { scroll = true } = {}) {
   const matched = DECK_PANELS.find((panel) => panel.key === panelKey);
   if (!matched) return;
 
+  const wasDrawerHidden = detailSectionEl.hidden;
+  const wasPanelHidden = matched.el.hidden;
+
   openPanelKey = matched.key;
   detailTitleEl.textContent = matched.title;
   detailSectionEl.hidden = false;
 
   for (const panel of DECK_PANELS) {
     panel.el.hidden = panel.key !== matched.key;
+  }
+
+  if (typeof gsap !== 'undefined' && !prefersReducedMotion()) {
+    const mobile = isMobileViewport();
+    if (wasDrawerHidden) {
+      gsap.killTweensOf(detailSectionEl);
+      gsap.fromTo(
+        detailSectionEl,
+        { autoAlpha: 0, y: mobile ? 10 : 16 },
+        {
+          autoAlpha: 1,
+          y: 0,
+          duration: mobile ? 0.24 : 0.32,
+          ease: 'power2.out',
+          clearProps: 'transform,opacity,visibility',
+        }
+      );
+    } else if (wasPanelHidden) {
+      gsap.killTweensOf(matched.el);
+      gsap.fromTo(
+        matched.el,
+        { autoAlpha: 0, y: mobile ? 8 : 12 },
+        {
+          autoAlpha: 1,
+          y: 0,
+          duration: mobile ? 0.22 : 0.26,
+          ease: 'power2.out',
+          clearProps: 'transform,opacity,visibility',
+        }
+      );
+    }
   }
 
   if (matched.key === 'progress') {
@@ -659,9 +846,13 @@ function renderStats(data) {
   cfDeckRankBadgeEl.textContent = formattedRank;
   cfDeckRankBadgeEl.style.backgroundColor = badgeBg;
   cfDeckRankBadgeEl.hidden = false;
-  cfDeckRatingEl.textContent = data.currentRating !== null ? data.currentRating : 'Unrated';
+  if (data.currentRating !== null) {
+    setAnimatedNumber(cfDeckRatingEl, 'cf-deck-rating', data.currentRating);
+  } else {
+    cfDeckRatingEl.textContent = 'Unrated';
+  }
   cfDeckRatingNoteEl.textContent = `${data.contestsCount} rated contest${data.contestsCount === 1 ? '' : 's'}`;
-  cfDeckSolvedEl.textContent = data.uniqueProblemsSolved;
+  setAnimatedNumber(cfDeckSolvedEl, 'cf-deck-solved', data.uniqueProblemsSolved);
   const deckDayWord = data.currentStreak === 1 ? 'day' : 'days';
   cfDeckStreakEl.textContent = `${data.currentStreak} ${deckDayWord}`;
 
@@ -670,16 +861,24 @@ function renderStats(data) {
     return;
   }
 
-  ratingEl.textContent = data.currentRating !== null ? data.currentRating : 'Unrated';
+  if (data.currentRating !== null) {
+    setAnimatedNumber(ratingEl, 'cf-rating', data.currentRating);
+  } else {
+    ratingEl.textContent = 'Unrated';
+  }
   contestsCountEl.textContent = `${data.contestsCount} rated contest${data.contestsCount === 1 ? '' : 's'}`;
 
-  maxRatingEl.textContent = data.maxRating !== null ? data.maxRating : 'Unrated';
+  if (data.maxRating !== null) {
+    setAnimatedNumber(maxRatingEl, 'cf-max-rating', data.maxRating);
+  } else {
+    maxRatingEl.textContent = 'Unrated';
+  }
   maxRankEl.textContent = `Peak: ${formattedMaxRank}`;
 
   rankEl.textContent = formattedRank;
   rankEl.style.color = rankColor;
 
-  solvedEl.textContent = data.uniqueProblemsSolved;
+  setAnimatedNumber(solvedEl, 'cf-solved', data.uniqueProblemsSolved);
 
   const dayWord = data.currentStreak === 1 ? 'day' : 'days';
   streakEl.textContent = `${data.currentStreak} ${dayWord}`;
@@ -781,7 +980,7 @@ function renderLeetCodeStats(data) {
   lcDeckBodyEl.hidden = false;
   lcDeckHandleEl.textContent = data.username;
   if (data.hasContestHistory && data.contestRating !== null) {
-    lcDeckRatingEl.textContent = data.contestRating;
+    setAnimatedNumber(lcDeckRatingEl, 'lc-deck-rating', data.contestRating);
     lcDeckRatingEl.classList.remove('deck-hero-value-text');
     lcDeckRatingNoteEl.textContent = `${data.contestsAttended} rated contest${data.contestsAttended === 1 ? '' : 's'}`;
   } else {
@@ -789,7 +988,7 @@ function renderLeetCodeStats(data) {
     lcDeckRatingEl.classList.add('deck-hero-value-text');
     lcDeckRatingNoteEl.textContent = 'No rated contests yet';
   }
-  lcDeckSolvedEl.textContent = data.solved.total;
+  setAnimatedNumber(lcDeckSolvedEl, 'lc-deck-solved', data.solved.total);
   const lcDeckDayWord = data.currentStreak === 1 ? 'day' : 'days';
   lcDeckStreakEl.textContent = `${data.currentStreak} ${lcDeckDayWord}`;
 
@@ -799,7 +998,7 @@ function renderLeetCodeStats(data) {
 
   // Never show 0 as a rating when there is no contest history.
   if (data.hasContestHistory && data.contestRating !== null) {
-    lcRatingEl.textContent = data.contestRating;
+    setAnimatedNumber(lcRatingEl, 'lc-rating', data.contestRating);
     lcRatingEl.classList.remove('stat-value-text');
     lcRatingNoteEl.textContent = 'Contest rating';
   } else {
@@ -808,11 +1007,11 @@ function renderLeetCodeStats(data) {
     lcRatingNoteEl.textContent = 'No rated contests yet';
   }
 
-  lcContestsCountEl.textContent = data.contestsAttended;
+  setAnimatedNumber(lcContestsCountEl, 'lc-contests-count', data.contestsAttended);
   lcContestsNoteEl.textContent =
     data.contestsAttended === 0 ? 'No contests attended yet' : 'Rated contests';
 
-  lcSolvedEl.textContent = data.solved.total;
+  setAnimatedNumber(lcSolvedEl, 'lc-solved', data.solved.total);
   lcSolvedBreakdownEl.textContent = `Easy: ${data.solved.easy} · Medium: ${data.solved.medium} · Hard: ${data.solved.hard}`;
 
   const dayWord = data.currentStreak === 1 ? 'day' : 'days';
@@ -1195,13 +1394,17 @@ function showCodeChefError(message) {
 /**
  * Helper to apply a nullable stat value cleanly, showing "Not available" when missing.
  */
-function setStatValue(valueEl, value, suffix = '') {
+function setStatValue(valueEl, value, suffix = '', animKey = null) {
   if (value === null || value === undefined) {
     valueEl.textContent = 'Not available';
     valueEl.classList.add('stat-value-text');
     return false;
   }
-  valueEl.textContent = `${value}${suffix}`;
+  if (animKey && typeof value === 'number') {
+    setAnimatedNumber(valueEl, animKey, value, { suffix });
+  } else {
+    valueEl.textContent = `${value}${suffix}`;
+  }
   valueEl.classList.remove('stat-value-text');
   return true;
 }
@@ -1235,7 +1438,7 @@ function renderCodeChefStats(data) {
   ccDeckErrorEl.hidden = true;
   ccDeckBodyEl.hidden = false;
   ccDeckHandleEl.textContent = data.username;
-  const hasDeckRating = setStatValue(ccDeckRatingEl, data.currentRating);
+  const hasDeckRating = setStatValue(ccDeckRatingEl, data.currentRating, '', 'cc-deck-rating');
   if (hasDeckRating) {
     const contestText = `${data.totalContests} rated contest${data.totalContests === 1 ? '' : 's'}`;
     ccDeckRatingNoteEl.textContent = data.ratingStale
@@ -1244,7 +1447,7 @@ function renderCodeChefStats(data) {
   } else {
     ccDeckRatingNoteEl.textContent = 'No rating found on profile';
   }
-  setStatValue(ccDeckSolvedEl, data.totalProblemsSolved);
+  setStatValue(ccDeckSolvedEl, data.totalProblemsSolved, '', 'cc-deck-solved');
   if (data.currentStreak === null || data.currentStreak === undefined) {
     ccDeckStreakEl.textContent = 'Not available';
     ccDeckStreakEl.classList.add('stat-value-text');
@@ -1258,7 +1461,7 @@ function renderCodeChefStats(data) {
     return;
   }
 
-  const hasRating = setStatValue(ccRatingEl, data.currentRating);
+  const hasRating = setStatValue(ccRatingEl, data.currentRating, '', 'cc-rating');
   if (hasRating) {
     const contestText = `${data.totalContests} rated contest${data.totalContests === 1 ? '' : 's'}`;
     if (data.ratingStale && data.ratingCachedAt) {
@@ -1276,7 +1479,7 @@ function renderCodeChefStats(data) {
     ccRatingNoteEl.textContent = 'No rating found on profile';
   }
 
-  const hasHighest = setStatValue(ccHighestRatingEl, data.highestRating);
+  const hasHighest = setStatValue(ccHighestRatingEl, data.highestRating, '', 'cc-highest-rating');
   ccHighestNoteEl.textContent = hasHighest
     ? data.ratingStale
       ? 'Last known peak rating (cached)'
@@ -1286,7 +1489,7 @@ function renderCodeChefStats(data) {
   const hasStars = setStatValue(ccStarsEl, data.stars, '★');
   ccStarsNoteEl.textContent = hasStars ? 'CodeChef star tier' : 'Stars unavailable';
 
-  const hasSolved = setStatValue(ccSolvedEl, data.totalProblemsSolved);
+  const hasSolved = setStatValue(ccSolvedEl, data.totalProblemsSolved, '', 'cc-solved');
   ccSolvedNoteEl.textContent = hasSolved ? 'From public profile' : 'Solved count unavailable';
 
   if (data.currentStreak === null || data.currentStreak === undefined) {
@@ -2182,6 +2385,7 @@ async function loadAllPlatforms(forceRefresh = false) {
     scheduleAutoRefresh('codechef', ccData && !ccData._rateLimited ? ccData : null);
     scheduleAutoRefresh('upcoming', upcomingData && !upcomingData._rateLimited ? upcomingData : null);
   } finally {
+    initialLoadAnimationsDone = true;
     refreshBtn.disabled = false;
     refreshBtn.textContent = 'Refresh';
   }
@@ -2528,8 +2732,10 @@ refreshBtn.addEventListener('click', () => {
   loadAllPlatforms(true);
 });
 
-// Initialize smooth scroll (once), streak reminder UI, and 3D card deck navigation, then load stats.
+// Initialize smooth scroll (once), subtle GSAP entrance, SpotlightCard tracking, streak reminder UI, and 3D card deck navigation, then load stats.
 initSmoothScroll();
+initGsapAnimations();
+initSpotlightCards();
 initStreakReminders();
 initCardDeck();
 loadAllPlatforms(false);

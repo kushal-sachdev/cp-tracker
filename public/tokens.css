@@ -1,0 +1,102 @@
+:root {
+  color-scheme: dark;
+  --space-3xs: 2px; --space-2xs: 4px; --space-xs: 8px; --space-sm: 12px; --space-md: 16px; --space-lg: 24px; --space-xl: 40px; --space-2xl: 64px; --space-3xl: 96px; --space-4xl: 144px;
+  --text-xs: 0.75rem; --text-sm: 0.875rem; --text-md: 1rem; --text-lg: 1.2rem; --text-xl: 1.44rem; --text-2xl: 1.728rem; --text-3xl: 2.074rem;
+  --text-display-s: 1.44rem; --text-display: 1.728rem; --text-section: 1.2rem; --text-title: 1rem; --text-lead: 1rem;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1); --ease-in: cubic-bezier(0.7, 0, 0.84, 0); --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur-micro: 120ms; --dur-short: 220ms; --dur-long: 420ms;
+  --color-error: oklch(72% 0.15 27); --color-success: oklch(76% 0.13 150);
+  --container: 1180px; --gutter: 24px; --gap-columns: 32px; --section-gap-s: 120px; --section-gap: 144px; --section-gap-l: 176px;
+  --z-base: 1; --z-raised: 10; --z-dropdown: 100; --z-sticky: 200; --z-sticky-nav: 300; --z-modal: 400; --z-toast: 500; --z-tooltip: 600;
+  --color-paper: oklch(17% 0.008 250); --color-paper-2: oklch(21% 0.009 250); --color-paper-3: oklch(13.5% 0.007 250);
+  --color-ink: oklch(95% 0.005 250); --color-ink-2: oklch(83% 0.008 250); --color-muted: oklch(71% 0.01 250);
+  --color-rule: oklch(31% 0.01 250); --color-rule-2: oklch(42% 0.012 250);
+  --color-accent: oklch(82% 0.15 80); --color-accent-ink: oklch(18% 0.04 75); --color-accent-soft: oklch(29% 0.05 80); --color-focus: oklch(82% 0.15 80);
+  --color-cool: oklch(77% 0.12 245); --color-cool-soft: oklch(29% 0.05 245);
+  --color-ok: oklch(76% 0.15 150); --color-ok-soft: oklch(24.5% 0.03 150); --color-bad: oklch(70% 0.17 25); --color-bad-soft: oklch(24.5% 0.035 25);
+  --font-display: "Host Grotesk", ui-sans-serif, system-ui, sans-serif; --font-body: var(--font-display);
+  --font-outlier: "Atkinson Hyperlegible Mono", ui-monospace, monospace;
+  --radius-card: 10px; --radius-pill: 6px; --rule-hair: 1px;
+  --shadow-card: none;
+  --tracking-display: -0.03em; --display-weight: 500;
+
+  /* Semantic dashboard aliases mapped to Console tokens */
+  --bg: var(--color-paper);
+  --card: var(--color-paper-2);
+  --surface: var(--color-paper-3);
+  --surface-hover: oklch(25% 0.01 250);
+  --text: var(--color-ink);
+  --text-secondary: var(--color-ink-2);
+  --muted: var(--color-muted);
+  --border: var(--color-rule);
+  --border-strong: var(--color-rule-2);
+  --accent: var(--color-accent);
+  --accent-hover: oklch(76% 0.15 80);
+  --accent-ink: var(--color-accent-ink);
+  --accent-text: var(--color-cool);
+  --positive: var(--color-ok);
+  --negative: var(--color-bad);
+  --font-sans: var(--font-body);
+  --font-mono: var(--font-outlier);
+  --radius-inner: 6px;
+  --radius-tag: 4px;
+  --ease: var(--ease-out);
+
+  /* Platform identity markers */
+  --cf-color: #60a5fa;
+  --lc-color: #fb923c;
+  --cc-color: #eab308;
+  --upcoming-color: #38bdf8;
+  --progress-color: #34d399;
+
+  /* Tinted status & badge surfaces */
+  --loading-bg: color-mix(in oklab, var(--color-cool) 14%, transparent);
+  --loading-border: color-mix(in oklab, var(--color-cool) 32%, transparent);
+  --loading-text: var(--color-ink);
+  --error-bg: var(--color-bad-soft);
+  --error-border: color-mix(in oklab, var(--color-bad) 36%, transparent);
+  --error-text: var(--color-bad);
+
+  --pill-cf-bg: color-mix(in oklab, var(--cf-color) 16%, transparent);
+  --pill-lc-bg: color-mix(in oklab, var(--lc-color) 16%, transparent);
+  --pill-cc-bg: color-mix(in oklab, var(--cc-color) 16%, transparent);
+  --pill-rated-bg: var(--color-ok-soft);
+  --pill-rated-border: color-mix(in oklab, var(--color-ok) 34%, transparent);
+  --pill-warn-bg: var(--color-accent-soft);
+  --pill-warn-border: color-mix(in oklab, var(--color-accent) 34%, transparent);
+  --pill-neutral-bg: color-mix(in oklab, var(--color-ink) 8%, transparent);
+  --pill-neutral-border: color-mix(in oklab, var(--color-ink) 20%, transparent);
+  --pill-cool-bg: var(--color-cool-soft);
+  --pill-cool-border: color-mix(in oklab, var(--color-cool) 34%, transparent);
+  --cc-stars-bg: #854d0e;
+
+  /* Card deck & modal tokens */
+  --deck-perspective: 1400px;
+  --deck-card-border: var(--color-rule);
+  --deck-card-front-border: var(--color-rule-2);
+  --deck-card-engaged-border: var(--color-cool);
+  --deck-tint-color: oklch(11% 0.006 250);
+  --deck-shadow: 0 18px 40px -18px rgba(0, 0, 0, 0.55);
+  --deck-shadow-active: 0 24px 52px -16px rgba(0, 0, 0, 0.7);
+  --deck-arrow-bg: color-mix(in oklab, var(--color-paper-2) 90%, transparent);
+  --deck-arrow-hover-bg: var(--surface-hover);
+  --deck-dots-bg: color-mix(in oklab, var(--color-paper-3) 84%, transparent);
+  --deck-dot-bg: color-mix(in oklab, var(--color-ink) 28%, transparent);
+  --deck-dot-hover: color-mix(in oklab, var(--color-ink) 52%, transparent);
+  --modal-backdrop-bg: rgba(8, 9, 12, 0.76);
+  --modal-shadow: 0 20px 48px rgba(0, 0, 0, 0.55);
+
+  /* ActivityRibbon tokens */
+  --ac-muted: var(--color-muted);
+  --ac-base: var(--color-paper-2);
+  --ac-ink: var(--color-cool);
+  --ac-text: var(--color-ink);
+  --ac-ring: var(--color-rule);
+  --ac-delta-down: var(--color-bad);
+  --ac-delta-up: var(--color-ok);
+  --ac-stamp-bg: var(--color-ink);
+  --ac-stamp-ink: var(--color-paper-3);
+  --ac-mask-opaque: #000000;
+  --ac-empty-border: var(--color-rule-2);
+  --ac-empty-bg: var(--color-paper-3);
+}

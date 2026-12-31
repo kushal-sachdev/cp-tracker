@@ -1,27 +1,23 @@
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: Console · redesign: restyle */
 /*
  * public/activity-ribbon.css
  *
  * Styles for the vanilla JavaScript ActivityRibbon chart component,
- * ported from React Bits ActivityRibbon with color-scheme: dark so light-dark()
- * colors match the dark developer dashboard theme.
+ * aligned with Console tokens and transform-only hover/engagement transitions.
  */
 
 .activity-ribbon {
   color-scheme: dark;
-  --ac-muted: light-dark(#686871, #a5a5af);
-  --ac-base: light-dark(#fff, #19191b);
-  --ac-ink: #60a5fa;
-  color: light-dark(#171719, #fafafa);
+  color: var(--ac-text);
   background: var(--ac-base);
-  box-shadow:
-    0 0 0 1px light-dark(#16161c12, rgba(237, 237, 237, 0.09)),
-    0 4px 16px light-dark(#1212200c, rgba(0, 0, 0, 0.25));
+  border: var(--rule-hair) solid var(--ac-ring);
+  box-shadow: var(--shadow-card);
   max-width: 100%;
-  padding: 20px 22px 18px;
-  border-radius: 24px;
-  font-size: 14px;
-  line-height: 20px;
-  letter-spacing: -0.02em;
+  padding: var(--space-md) var(--space-lg);
+  border-radius: var(--radius-card);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+  letter-spacing: -0.015em;
   font-variant-numeric: tabular-nums;
   user-select: none;
 }
@@ -30,18 +26,19 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--space-sm);
   min-height: 24px;
 }
 
 .activity-ribbon__label {
   display: flex;
   align-items: center;
-  gap: 8px;
-  font-size: 13px;
+  gap: var(--space-xs);
+  font-size: var(--text-xs);
   font-weight: 500;
-  line-height: 22px;
+  line-height: 1.5;
   min-width: 0;
+  color: var(--ac-text);
 }
 
 .activity-ribbon__label svg {
@@ -52,20 +49,21 @@
 .activity-ribbon__delta {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: var(--space-2xs);
+  font-family: var(--font-outlier);
   font-weight: 500;
-  padding: 3px 8px;
-  border-radius: 8px;
-  font-size: 12px;
-  line-height: 16px;
-  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums slashed-zero;
+  padding: var(--space-3xs) var(--space-xs);
+  border-radius: var(--radius-tag);
+  font-size: var(--text-xs);
+  line-height: 1.35;
   flex-shrink: 0;
-  color: light-dark(#bf373a, #ff9093);
-  background: color-mix(in srgb, currentColor 10%, transparent);
+  color: var(--ac-delta-down);
+  background: color-mix(in srgb, currentColor 12%, transparent);
 }
 
 .activity-ribbon__delta[data-up='true'] {
-  color: light-dark(#07784e, #64d6a5);
+  color: var(--ac-delta-up);
 }
 
 .activity-ribbon__delta[hidden] {
@@ -75,16 +73,18 @@
 .activity-ribbon__line {
   display: flex;
   align-items: baseline;
-  gap: 8px;
-  margin: 6px 0 4px;
+  gap: var(--space-xs);
+  margin: var(--space-2xs) 0 var(--space-2xs);
   flex-wrap: wrap;
 }
 
 .activity-ribbon__number {
-  font-size: 34px;
-  line-height: 40px;
-  font-weight: 500;
-  letter-spacing: -0.055em;
+  font-family: var(--font-outlier);
+  font-size: 2rem;
+  line-height: 1.15;
+  font-weight: 400;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums slashed-zero;
   display: inline-grid;
   white-space: pre;
 }
@@ -98,9 +98,15 @@
 .activity-ribbon__digits {
   display: flex;
   grid-area: 1/1;
-  margin: -4px -6px;
-  padding: 4px 6px;
-  mask-image: linear-gradient(to bottom, transparent, #000 21%, #000 81%, transparent);
+  margin: calc(var(--space-2xs) * -1);
+  padding: var(--space-2xs);
+  mask-image: linear-gradient(
+    to bottom,
+    transparent,
+    var(--ac-mask-opaque) 21%,
+    var(--ac-mask-opaque) 81%,
+    transparent
+  );
 }
 
 .activity-ribbon__glyph {
@@ -123,34 +129,34 @@
 
 .activity-ribbon__unit {
   color: var(--ac-muted);
-  font-size: 13px;
+  font-size: var(--text-xs);
 }
 
-/* Optional single-row caption (contest name + rating change, or week range) */
 .activity-ribbon__detail {
-  margin: 0 0 18px;
+  margin: 0 0 var(--space-md);
   min-height: 18px;
-  font-size: 12px;
-  line-height: 16px;
-  letter-spacing: -0.01em;
+  font-family: var(--font-outlier);
+  font-size: var(--text-xs);
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums slashed-zero;
   color: var(--ac-muted);
 }
 
 .activity-ribbon__line--spaced {
-  margin-bottom: 22px;
+  margin-bottom: var(--space-lg);
 }
 
 .activity-ribbon[data-engaged='true'] .activity-ribbon__detail {
-  color: light-dark(#171719, #fafafa);
+  color: var(--ac-text);
 }
 
 .activity-ribbon__chart {
   display: flex;
-  gap: 13px;
-  margin-bottom: 35px;
-  font-size: 11px;
-  line-height: 14px;
-  letter-spacing: -0.01em;
+  gap: var(--space-sm);
+  margin-bottom: 32px;
+  font-family: var(--font-outlier);
+  font-size: var(--text-xs);
+  line-height: 1.25;
 }
 
 .activity-ribbon__plot {
@@ -160,12 +166,12 @@
   touch-action: pan-y;
   cursor: crosshair;
   -webkit-tap-highlight-color: transparent;
-  border-radius: 4px;
+  border-radius: var(--radius-tag);
 }
 
 .activity-ribbon__plot:focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--ac-ink) 75%, #ffffff);
-  outline-offset: 5px;
+  outline: 2px solid var(--color-focus);
+  outline-offset: 4px;
 }
 
 .activity-ribbon__curve {
@@ -183,7 +189,7 @@
   left: 0;
   right: 0;
   height: 1px;
-  opacity: 0.13;
+  opacity: 0.16;
   background: repeating-linear-gradient(90deg, currentColor 0 3px, transparent 3px 7px);
 }
 
@@ -193,7 +199,7 @@
   justify-content: space-between;
   text-align: end;
   color: var(--ac-muted);
-  margin-block: -7px;
+  margin-block: calc(var(--space-xs) * -1);
   flex-shrink: 0;
 }
 
@@ -213,7 +219,7 @@
   position: absolute;
   left: var(--ac-x);
   top: var(--ac-y);
-  transform: translate(-50%, -50%);
+  transform: translate(-50%, -50%) scale(1);
   height: 10px;
   width: 10px;
   border-radius: 50%;
@@ -227,8 +233,8 @@
 .activity-ribbon__tick,
 .activity-ribbon__stamp {
   position: absolute;
-  top: calc(100% + 13px);
-  padding-block: 4px;
+  top: calc(100% + 12px);
+  padding-block: var(--space-2xs);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -243,14 +249,14 @@
 .activity-ribbon__stamp {
   left: clamp(28px, var(--ac-x), 100% - 28px);
   transform: translateX(-50%);
-  color: var(--ac-base);
-  background: light-dark(#18181b, #f0f0f1);
-  border-radius: 7px;
+  color: var(--ac-stamp-ink);
+  background: var(--ac-stamp-bg);
+  border-radius: var(--radius-tag);
   min-width: 49px;
   max-width: 42%;
-  padding-inline: 7px;
+  padding-inline: var(--space-xs);
   text-align: center;
-  font-weight: 550;
+  font-weight: 500;
 }
 
 .activity-ribbon--empty {
@@ -262,41 +268,30 @@
 .activity-ribbon__empty-body {
   flex: 1;
   min-height: 170px;
-  margin-top: 14px;
+  margin-top: var(--space-sm);
   display: flex;
   align-items: center;
   justify-content: center;
   text-align: center;
-  padding: 16px;
+  padding: var(--space-md);
   color: var(--ac-muted);
-  font-size: 13px;
-  line-height: 19px;
-  letter-spacing: -0.01em;
-  border: 1px dashed light-dark(#16161c22, rgba(237, 237, 237, 0.14));
-  border-radius: 14px;
-  background: light-dark(#f8f8fa, rgba(255, 255, 255, 0.02));
+  font-size: var(--text-xs);
+  line-height: 1.5;
+  border: 1px dashed var(--ac-empty-border);
+  border-radius: var(--radius-inner);
+  background: var(--ac-empty-bg);
 }
 
 @media (prefers-reduced-motion: no-preference) {
   .activity-ribbon__point {
-    transition:
-      width 0.18s ease-out,
-      height 0.18s ease-out;
+    transition: transform 0.18s var(--ease-out);
   }
 
   .activity-ribbon__plot[data-engaged='true'] .activity-ribbon__point {
-    width: 12px;
-    height: 12px;
+    transform: translate(-50%, -50%) scale(1.2);
   }
 
   .activity-ribbon__detail {
-    transition: color 0.15s ease-out;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .activity-ribbon__point,
-  .activity-ribbon__detail {
-    transition: none;
+    transition: color 0.15s var(--ease-out);
   }
 }

@@ -3,7 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Personal competitive programming dashboard tracking Codeforces, LeetCode, CodeChef, progress charts, and upcoming contests." />
   <title>CP Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Mono:wght@400;500&family=Host+Grotesk:wght@400;500&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://unpkg.com/lenis@1.3.27/dist/lenis.css">
   <link rel="stylesheet" href="activity-ribbon.css" />
   <link rel="stylesheet" href="card-deck.css" />
@@ -28,13 +32,13 @@
     <section class="summary-grid" aria-label="Overall summary">
       <article class="summary-card">
         <span class="summary-label">Total problems solved</span>
-        <strong id="summary-total-solved" class="summary-value">&mdash;</strong>
+        <strong id="summary-total-solved" class="summary-value">--</strong>
         <span id="summary-solved-note" class="stat-note">Waiting for platform data</span>
       </article>
 
       <article class="summary-card">
         <span class="summary-label">Best current streak</span>
-        <strong id="summary-best-streak" class="summary-value">&mdash;</strong>
+        <strong id="summary-best-streak" class="summary-value">--</strong>
         <span id="summary-streak-note" class="stat-note">Waiting for platform data</span>
       </article>
     </section>
@@ -76,10 +80,10 @@
               </div>
             </div>
 
-            <p id="cf-deck-handle" class="deck-card-sub">Loading profile...</p>
+            <p id="cf-deck-handle" class="deck-card-sub">Loading profile&hellip;</p>
 
             <div id="cf-deck-loading" class="status-box loading-box deck-status-box" hidden>
-              Loading Codeforces stats...
+              Loading Codeforces stats&hellip;
             </div>
 
             <div id="cf-deck-error" class="status-box error-box deck-status-box" role="alert" hidden>
@@ -90,17 +94,17 @@
             <div id="cf-deck-body" class="deck-card-body" hidden>
               <div class="deck-hero-tile">
                 <span class="stat-label">Current rating</span>
-                <strong id="cf-deck-rating" class="deck-hero-value">&mdash;</strong>
+                <strong id="cf-deck-rating" class="deck-hero-value">--</strong>
                 <span id="cf-deck-rating-note" class="stat-note"></span>
               </div>
               <div class="deck-mini-grid">
                 <div class="deck-mini-tile">
                   <span class="stat-label">Solved</span>
-                  <strong id="cf-deck-solved" class="deck-mini-value">&mdash;</strong>
+                  <strong id="cf-deck-solved" class="deck-mini-value">--</strong>
                 </div>
                 <div class="deck-mini-tile">
                   <span class="stat-label">Streak</span>
-                  <strong id="cf-deck-streak" class="deck-mini-value">&mdash;</strong>
+                  <strong id="cf-deck-streak" class="deck-mini-value">--</strong>
                 </div>
               </div>
             </div>
@@ -136,10 +140,10 @@
               </div>
             </div>
 
-            <p id="lc-deck-handle" class="deck-card-sub">Loading profile...</p>
+            <p id="lc-deck-handle" class="deck-card-sub">Loading profile&hellip;</p>
 
             <div id="lc-deck-loading" class="status-box loading-box deck-status-box" hidden>
-              Loading LeetCode stats...
+              Loading LeetCode stats&hellip;
             </div>
 
             <div id="lc-deck-error" class="status-box error-box deck-status-box" role="alert" hidden>
@@ -150,17 +154,17 @@
             <div id="lc-deck-body" class="deck-card-body" hidden>
               <div class="deck-hero-tile">
                 <span class="stat-label">Contest rating</span>
-                <strong id="lc-deck-rating" class="deck-hero-value">&mdash;</strong>
+                <strong id="lc-deck-rating" class="deck-hero-value">--</strong>
                 <span id="lc-deck-rating-note" class="stat-note"></span>
               </div>
               <div class="deck-mini-grid">
                 <div class="deck-mini-tile">
                   <span class="stat-label">Solved</span>
-                  <strong id="lc-deck-solved" class="deck-mini-value">&mdash;</strong>
+                  <strong id="lc-deck-solved" class="deck-mini-value">--</strong>
                 </div>
                 <div class="deck-mini-tile">
                   <span class="stat-label">Streak</span>
-                  <strong id="lc-deck-streak" class="deck-mini-value">&mdash;</strong>
+                  <strong id="lc-deck-streak" class="deck-mini-value">--</strong>
                 </div>
               </div>
             </div>
@@ -197,10 +201,10 @@
               </div>
             </div>
 
-            <p id="cc-deck-handle" class="deck-card-sub">Loading profile...</p>
+            <p id="cc-deck-handle" class="deck-card-sub">Loading profile&hellip;</p>
 
             <div id="cc-deck-loading" class="status-box loading-box deck-status-box" hidden>
-              Loading CodeChef stats...
+              Loading CodeChef stats&hellip;
             </div>
 
             <div id="cc-deck-error" class="status-box error-box deck-status-box" role="alert" hidden>
@@ -211,17 +215,17 @@
             <div id="cc-deck-body" class="deck-card-body" hidden>
               <div class="deck-hero-tile">
                 <span class="stat-label">Current rating</span>
-                <strong id="cc-deck-rating" class="deck-hero-value">&mdash;</strong>
+                <strong id="cc-deck-rating" class="deck-hero-value">--</strong>
                 <span id="cc-deck-rating-note" class="stat-note"></span>
               </div>
               <div class="deck-mini-grid">
                 <div class="deck-mini-tile">
                   <span class="stat-label">Solved</span>
-                  <strong id="cc-deck-solved" class="deck-mini-value">&mdash;</strong>
+                  <strong id="cc-deck-solved" class="deck-mini-value">--</strong>
                 </div>
                 <div class="deck-mini-tile">
                   <span class="stat-label">Streak</span>
-                  <strong id="cc-deck-streak" class="deck-mini-value">&mdash;</strong>
+                  <strong id="cc-deck-streak" class="deck-mini-value">--</strong>
                 </div>
               </div>
             </div>
@@ -259,7 +263,7 @@
             <p id="upcoming-deck-sub" class="deck-card-sub">Next scheduled contest</p>
 
             <div id="upcoming-deck-loading" class="status-box loading-box deck-status-box" hidden>
-              Loading upcoming contests...
+              Loading upcoming contests&hellip;
             </div>
 
             <div id="upcoming-deck-error" class="status-box error-box deck-status-box" role="alert" hidden>
@@ -280,11 +284,11 @@
               <div class="deck-mini-grid">
                 <div class="deck-mini-tile">
                   <span class="stat-label">Start (IST)</span>
-                  <strong id="upcoming-deck-ist" class="deck-mini-text">&mdash;</strong>
+                  <strong id="upcoming-deck-ist" class="deck-mini-text">--</strong>
                 </div>
                 <div class="deck-mini-tile">
                   <span class="stat-label">Countdown</span>
-                  <strong id="upcoming-deck-countdown" class="deck-mini-text countdown-cell">&mdash;</strong>
+                  <strong id="upcoming-deck-countdown" class="deck-mini-text countdown-cell">--</strong>
                 </div>
               </div>
               <p id="upcoming-deck-partial-warn" class="deck-partial-warn" hidden></p>
@@ -314,7 +318,7 @@
             <p class="deck-card-sub">Codeforces solves &amp; weekly trend</p>
 
             <div id="progress-deck-loading" class="status-box loading-box deck-status-box" hidden>
-              Loading progress data...
+              Loading progress data&hellip;
             </div>
 
             <div id="progress-deck-error" class="status-box error-box deck-status-box" role="alert" hidden>
@@ -325,7 +329,7 @@
             <div id="progress-deck-body" class="deck-card-body" hidden>
               <div class="deck-hero-tile deck-progress-weekly-tile">
                 <span class="stat-label">Solved this week</span>
-                <strong id="progress-deck-weekly" class="deck-hero-value">&mdash;</strong>
+                <strong id="progress-deck-weekly" class="deck-hero-value">--</strong>
                 <span id="progress-deck-weekly-note" class="stat-note">Current week (IST)</span>
               </div>
 
@@ -415,7 +419,7 @@
         <p id="cf-updated" class="card-updated card-updated-row"></p>
 
         <div id="loading-box" class="status-box loading-box" hidden>
-          Loading Codeforces stats...
+          Loading Codeforces stats&hellip;
         </div>
 
         <div id="error-box" class="status-box error-box" role="alert" hidden>
@@ -504,7 +508,7 @@
         <p id="lc-updated" class="card-updated card-updated-row"></p>
 
         <div id="lc-loading-box" class="status-box loading-box" hidden>
-          Loading LeetCode stats...
+          Loading LeetCode stats&hellip;
         </div>
 
         <div id="lc-error-box" class="status-box error-box" role="alert" hidden>
@@ -582,7 +586,7 @@
         <p id="cc-updated" class="card-updated card-updated-row"></p>
 
         <div id="cc-loading-box" class="status-box loading-box" hidden>
-          Loading CodeChef stats...
+          Loading CodeChef stats&hellip;
         </div>
 
         <div id="cc-error-box" class="status-box error-box" role="alert" hidden>
@@ -661,7 +665,7 @@
           </div>
 
           <div id="upcoming-loading-box" class="status-box loading-box" hidden>
-            Loading upcoming contests...
+            Loading upcoming contests&hellip;
           </div>
 
           <div id="upcoming-error-box" class="status-box error-box" role="alert" hidden>
@@ -805,6 +809,7 @@
   </div>
 
   <script src="https://unpkg.com/lenis@1.3.27/dist/lenis.min.js"></script>
+  <script src="https://unpkg.com/gsap@3.12.5/dist/gsap.min.js"></script>
   <script src="card-deck.js"></script>
   <script src="activity-ribbon.js"></script>
   <script src="reminders.js"></script>

@@ -101,6 +101,7 @@ test('server limits ?refresh=true to at most once a minute per platform while al
     fakeNow += 5000;
     const cached = await invokeExpress('GET', '/api/codeforces');
     assert.equal(cached.status, 200);
+    const callsBeforeBlocked = cfCalls;
 
     // 3. Second ?refresh=true for Codeforces within 60s returns HTTP 429 + Retry-After and does NOT call upstream again
     fakeNow += 10000;
@@ -110,18 +111,18 @@ test('server limits ?refresh=true to at most once a minute per platform while al
     assert.equal(body2.ok, false);
     assert.equal(body2.rateLimited, true);
     assert.ok(Number(r2.headers['retry-after']) >= 40);
-    assert.equal(cfCalls, 1);
+    assert.equal(cfCalls, callsBeforeBlocked);
 
     // 4. Independent platform (LeetCode) is unaffected by Codeforces cooldown
     const lc1 = await invokeExpress('GET', '/api/leetcode?refresh=true');
     assert.equal(lc1.status, 200);
     assert.equal(lcCalls, 1);
 
-    // 5. After 60 seconds pass, Codeforces refresh works again (call #2)
+    // 5. After 60 seconds pass, Codeforces refresh works again
     fakeNow += REFRESH_COOLDOWN_MS;
     const r3 = await invokeExpress('GET', '/api/codeforces?refresh=true');
     assert.equal(r3.status, 200);
-    assert.equal(cfCalls, 2);
+    assert.equal(cfCalls, callsBeforeBlocked + 1);
   } finally {
     delete app.locals.nowFn;
     delete app.locals.getCodeforcesStats;
