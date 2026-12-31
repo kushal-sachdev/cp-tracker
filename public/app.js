@@ -14,10 +14,14 @@ const summarySolvedNoteEl = document.getElementById('summary-solved-note');
 const summaryBestStreakEl = document.getElementById('summary-best-streak');
 const summaryStreakNoteEl = document.getElementById('summary-streak-note');
 
-// Card Deck & Expandable Detail Section elements
+// Card Deck & Full-Screen Open View elements
 const navDeckEl = document.getElementById('nav-deck');
-const deckStatusHintEl = document.getElementById('deck-status-hint');
 const detailSectionEl = document.getElementById('detail-section');
+const detailShellEl = document.getElementById('detail-shell');
+const detailScrollBodyEl =
+  detailSectionEl && typeof detailSectionEl.querySelector === 'function'
+    ? detailSectionEl.querySelector('.detail-scroll-body')
+    : null;
 const detailTitleEl = document.getElementById('detail-title');
 const detailCloseBtn = document.getElementById('detail-close-btn');
 
@@ -26,70 +30,42 @@ const panelLeetcodeEl = document.getElementById('panel-leetcode');
 const panelCodechefEl = document.getElementById('panel-codechef');
 const panelUpcomingEl = document.getElementById('panel-upcoming');
 const panelProgressEl = document.getElementById('panel-progress');
-const upcomingCountBadgeEl = document.getElementById('upcoming-count-badge');
 
 const cfPastUnavailableEl = document.getElementById('cf-past-unavailable');
 const lcPastUnavailableEl = document.getElementById('lc-past-unavailable');
 const ccPastUnavailableEl = document.getElementById('cc-past-unavailable');
 
-// Deck summary card elements
-const cfDeckRankBadgeEl = document.getElementById('cf-deck-rank-badge');
-const cfDeckHandleEl = document.getElementById('cf-deck-handle');
+// Minimal closed deck card elements (platform name + one key number)
 const cfDeckLoadingEl = document.getElementById('cf-deck-loading');
 const cfDeckErrorEl = document.getElementById('cf-deck-error');
 const cfDeckErrorMsgEl = document.getElementById('cf-deck-error-msg');
 const cfDeckBodyEl = document.getElementById('cf-deck-body');
 const cfDeckRatingEl = document.getElementById('cf-deck-rating');
-const cfDeckRatingNoteEl = document.getElementById('cf-deck-rating-note');
-const cfDeckSolvedEl = document.getElementById('cf-deck-solved');
-const cfDeckStreakEl = document.getElementById('cf-deck-streak');
 
-const lcDeckHandleEl = document.getElementById('lc-deck-handle');
 const lcDeckLoadingEl = document.getElementById('lc-deck-loading');
 const lcDeckErrorEl = document.getElementById('lc-deck-error');
 const lcDeckErrorMsgEl = document.getElementById('lc-deck-error-msg');
 const lcDeckBodyEl = document.getElementById('lc-deck-body');
-const lcDeckRatingEl = document.getElementById('lc-deck-rating');
-const lcDeckRatingNoteEl = document.getElementById('lc-deck-rating-note');
 const lcDeckSolvedEl = document.getElementById('lc-deck-solved');
-const lcDeckStreakEl = document.getElementById('lc-deck-streak');
 
-const ccDeckStarsBadgeEl = document.getElementById('cc-deck-stars-badge');
-const ccDeckHandleEl = document.getElementById('cc-deck-handle');
 const ccDeckLoadingEl = document.getElementById('cc-deck-loading');
 const ccDeckErrorEl = document.getElementById('cc-deck-error');
 const ccDeckErrorMsgEl = document.getElementById('cc-deck-error-msg');
 const ccDeckBodyEl = document.getElementById('cc-deck-body');
 const ccDeckRatingEl = document.getElementById('cc-deck-rating');
-const ccDeckRatingNoteEl = document.getElementById('cc-deck-rating-note');
-const ccDeckSolvedEl = document.getElementById('cc-deck-solved');
-const ccDeckStreakEl = document.getElementById('cc-deck-streak');
 
-const upcomingDeckRemindBtn = document.getElementById('upcoming-deck-remind-btn');
 const upcomingDeckLoadingEl = document.getElementById('upcoming-deck-loading');
 const upcomingDeckErrorEl = document.getElementById('upcoming-deck-error');
 const upcomingDeckErrorMsgEl = document.getElementById('upcoming-deck-error-msg');
 const upcomingDeckEmptyEl = document.getElementById('upcoming-deck-empty');
 const upcomingDeckBodyEl = document.getElementById('upcoming-deck-body');
-const upcomingDeckPlatformEl = document.getElementById('upcoming-deck-platform');
-const upcomingDeckRatingPillEl = document.getElementById('upcoming-deck-rating-pill');
-const upcomingDeckNameEl = document.getElementById('upcoming-deck-name');
-const upcomingDeckIstEl = document.getElementById('upcoming-deck-ist');
-const upcomingDeckCountdownEl = document.getElementById('upcoming-deck-countdown');
-const upcomingDeckPartialWarnEl = document.getElementById('upcoming-deck-partial-warn');
+const upcomingDeckCountEl = document.getElementById('upcoming-deck-count');
 
 const progressDeckLoadingEl = document.getElementById('progress-deck-loading');
 const progressDeckErrorEl = document.getElementById('progress-deck-error');
 const progressDeckErrorMsgEl = document.getElementById('progress-deck-error-msg');
 const progressDeckBodyEl = document.getElementById('progress-deck-body');
-const progressDeckWeeklyEl = document.getElementById('progress-deck-weekly');
-const progressDeckWeeklyNoteEl = document.getElementById('progress-deck-weekly-note');
-const progressDeckTrendSvgEl = document.getElementById('progress-deck-trend-svg');
-const progressDeckTrendEmptyEl = document.getElementById('progress-deck-trend-empty');
-
-const cfPanelProfileBtn = document.getElementById('cf-panel-profile-btn');
-const lcPanelProfileBtn = document.getElementById('lc-panel-profile-btn');
-const ccPanelProfileBtn = document.getElementById('cc-panel-profile-btn');
+const progressDeckTotalEl = document.getElementById('progress-deck-total');
 
 // Codeforces elements
 const loadingBox = document.getElementById('loading-box');
@@ -287,8 +263,7 @@ function isMobileViewport() {
 }
 
 /**
- * Plays a subtle, one-time fade + slide entrance for top-level cards using GSAP matchMedia.
- * Does not touch individual .card-deck__card elements so it never fights card-deck.js.
+ * Plays a calm, one-time entrance for the card deck using GSAP matchMedia.
  */
 function initGsapAnimations() {
   if (typeof gsap === 'undefined' || hasPlayedEntrance) {
@@ -306,14 +281,13 @@ function initGsapAnimations() {
         if (hasPlayedEntrance) return;
         hasPlayedEntrance = true;
 
-        const { isMobile, reduceMotion } = context.conditions || {};
+        const { reduceMotion } = context.conditions || {};
         if (reduceMotion) return;
 
-        gsap.from(['.summary-card', '.card-deck-section', '#streak-reminder-section'], {
+        gsap.from('.card-deck-section', {
           autoAlpha: 0,
-          y: isMobile ? 12 : 18,
-          duration: isMobile ? 0.36 : 0.48,
-          stagger: isMobile ? 0.05 : 0.07,
+          scale: 0.97,
+          duration: 0.52,
           ease: 'power2.out',
           clearProps: 'transform,opacity,visibility',
         });
@@ -325,12 +299,10 @@ function initGsapAnimations() {
   hasPlayedEntrance = true;
   if (prefersReducedMotion()) return;
 
-  const mobile = isMobileViewport();
-  gsap.from(['.summary-card', '.card-deck-section', '#streak-reminder-section'], {
+  gsap.from('.card-deck-section', {
     autoAlpha: 0,
-    y: mobile ? 12 : 18,
-    duration: mobile ? 0.36 : 0.48,
-    stagger: mobile ? 0.05 : 0.07,
+    scale: 0.97,
+    duration: 0.52,
     ease: 'power2.out',
     clearProps: 'transform,opacity,visibility',
   });
@@ -472,6 +444,8 @@ function updateSummaryRow() {
         ? `Highest: ${best.label} (${best.unit}) · ${streakBreakdown}`
         : `No active streak · ${streakBreakdown}`;
   }
+
+  renderProgressDeckCard();
 }
 
 // Singleton Lenis smooth scroll instance (created once and reused across refreshes).
@@ -491,39 +465,55 @@ function initSmoothScroll() {
   return lenisInstance;
 }
 
-// Deck navigation & open section state (preserved across data refreshes).
+// Deck navigation & full-screen open view state (preserved across data refreshes).
 let cardDeckInstance = null;
 let openPanelKey = null;
+let activeViewTimeline = null;
+const latestChartPayloads = {
+  codeforces: undefined,
+  leetcode: undefined,
+  codechef: undefined,
+};
+const lastRenderedChartsUpdated = {
+  codeforces: null,
+  leetcode: null,
+  codechef: null,
+};
 
 const DECK_PANELS = [
   {
     key: 'codeforces',
     label: 'Codeforces',
     title: 'Codeforces — Full Stats & Past Contests',
+    themeClass: 'platform-cf',
     el: panelCodeforcesEl,
   },
   {
     key: 'leetcode',
     label: 'LeetCode',
     title: 'LeetCode — Full Stats & Past Contests',
+    themeClass: 'platform-lc',
     el: panelLeetcodeEl,
   },
   {
     key: 'codechef',
     label: 'CodeChef',
     title: 'CodeChef — Full Stats & Past Contests',
+    themeClass: 'platform-cc',
     el: panelCodechefEl,
   },
   {
     key: 'upcoming',
     label: 'Upcoming Contests',
     title: 'Upcoming Contests',
+    themeClass: 'platform-upcoming',
     el: panelUpcomingEl,
   },
   {
     key: 'progress',
     label: 'My Progress',
-    title: 'My Progress — Detailed Charts',
+    title: 'My Progress — Overview & Charts',
+    themeClass: 'platform-progress',
     el: panelProgressEl,
   },
 ];
@@ -536,102 +526,307 @@ function resizeProgressRibbons() {
   }
 }
 
-function updateDeckHintText() {
-  if (!deckStatusHintEl) return;
-  const activeIdx = cardDeckInstance ? cardDeckInstance.getActiveIndex() : 0;
-  const activePanel = DECK_PANELS[activeIdx] || DECK_PANELS[0];
-  deckStatusHintEl.textContent = `Hover or focus any card to preview · Click or tap ${activePanel.label} at the front to open full details`;
+function renderDeferredProgressCharts() {
+  if (latestChartPayloads.codeforces !== undefined) {
+    renderCodeforcesCharts(latestChartPayloads.codeforces);
+  }
+  if (latestChartPayloads.leetcode !== undefined) {
+    renderLeetCodeChart(latestChartPayloads.leetcode);
+  }
+  if (latestChartPayloads.codechef !== undefined) {
+    renderCodeChefChart(latestChartPayloads.codechef);
+  }
+  resizeProgressRibbons();
 }
 
 /**
- * Opens one full detail section below the card deck without resetting the active deck card.
+ * Expands the clicked deck card into a full-screen view while sliding sibling cards away,
+ * then reveals stats, charts, and tables step by step.
  */
-function openDetailPanel(panelKey, { scroll = true } = {}) {
+function openDetailPanel(panelKey) {
   const matched = DECK_PANELS.find((panel) => panel.key === panelKey);
   if (!matched) return;
 
-  const wasDrawerHidden = detailSectionEl.hidden;
-  const wasPanelHidden = matched.el.hidden;
-
+  const wasClosed = detailSectionEl.hidden;
   openPanelKey = matched.key;
   detailTitleEl.textContent = matched.title;
+  detailSectionEl.className = `detail-overlay ${matched.themeClass}`;
   detailSectionEl.hidden = false;
 
   for (const panel of DECK_PANELS) {
     panel.el.hidden = panel.key !== matched.key;
   }
 
-  if (typeof gsap !== 'undefined' && !prefersReducedMotion()) {
-    const mobile = isMobileViewport();
-    if (wasDrawerHidden) {
-      gsap.killTweensOf(detailSectionEl);
-      gsap.fromTo(
-        detailSectionEl,
-        { autoAlpha: 0, y: mobile ? 10 : 16 },
-        {
-          autoAlpha: 1,
-          y: 0,
-          duration: mobile ? 0.24 : 0.32,
-          ease: 'power2.out',
-          clearProps: 'transform,opacity,visibility',
-        }
-      );
-    } else if (wasPanelHidden) {
-      gsap.killTweensOf(matched.el);
-      gsap.fromTo(
-        matched.el,
-        { autoAlpha: 0, y: mobile ? 8 : 12 },
-        {
-          autoAlpha: 1,
-          y: 0,
-          duration: mobile ? 0.22 : 0.26,
-          ease: 'power2.out',
-          clearProps: 'transform,opacity,visibility',
-        }
-      );
+  if (detailScrollBodyEl) {
+    detailScrollBodyEl.scrollTop = 0;
+  }
+
+  if (activeViewTimeline && typeof activeViewTimeline.kill === 'function') {
+    activeViewTimeline.kill();
+    activeViewTimeline = null;
+  }
+
+  const reduced = prefersReducedMotion() || typeof gsap === 'undefined';
+  if (reduced) {
+    if (cardDeckInstance && typeof cardDeckInstance.setSuspended === 'function') {
+      cardDeckInstance.setSuspended(true);
     }
+    if (matched.key === 'progress') {
+      renderDeferredProgressCharts();
+    }
+    if (detailCloseBtn && typeof detailCloseBtn.focus === 'function') {
+      detailCloseBtn.focus({ preventScroll: true });
+    }
+    return;
   }
 
-  if (matched.key === 'progress') {
-    resizeProgressRibbons();
+  const activeCard =
+    cardDeckInstance && typeof cardDeckInstance.getActiveCardElement === 'function'
+      ? cardDeckInstance.getActiveCardElement()
+      : null;
+  const allCards =
+    cardDeckInstance && typeof cardDeckInstance.getCardElements === 'function'
+      ? cardDeckInstance.getCardElements()
+      : [];
+  const deckControls =
+    cardDeckInstance && typeof cardDeckInstance.getControlsElements === 'function'
+      ? cardDeckInstance.getControlsElements()
+      : [];
+
+  if (cardDeckInstance && typeof cardDeckInstance.setSuspended === 'function') {
+    cardDeckInstance.setSuspended(true);
   }
 
-  if (lenisInstance && typeof lenisInstance.resize === 'function') {
-    lenisInstance.resize();
-  }
+  const headerEl =
+    typeof detailSectionEl.querySelector === 'function'
+      ? detailSectionEl.querySelector('.detail-drawer-header')
+      : null;
+  const primaryBlock =
+    typeof matched.el.querySelector === 'function'
+      ? matched.el.querySelector('.profile-header') ||
+        matched.el.querySelector('.summary-grid') ||
+        matched.el.querySelector('#upcoming-contests-section')
+      : null;
+  const statsBlock =
+    typeof matched.el.querySelector === 'function'
+      ? matched.el.querySelector('.card-stats-body')
+      : null;
+  const secondaryBlock =
+    typeof matched.el.querySelector === 'function'
+      ? matched.el.querySelector('.detail-past-contests')
+      : null;
+  const stepBlocks = [primaryBlock, statsBlock, secondaryBlock].filter(Boolean);
 
-  if (scroll) {
-    if (lenisInstance && typeof lenisInstance.scrollTo === 'function') {
-      const rect =
-        typeof detailSectionEl.getBoundingClientRect === 'function'
-          ? detailSectionEl.getBoundingClientRect()
-          : null;
-      const viewHeight = typeof window !== 'undefined' ? window.innerHeight : 0;
-      if (!rect || !viewHeight || rect.bottom > viewHeight || rect.top < 0) {
-        lenisInstance.scrollTo(detailSectionEl, { offset: -20 });
+  const tl = gsap.timeline({
+    defaults: { ease: 'power3.out' },
+    onComplete() {
+      activeViewTimeline = null;
+      if (matched.key === 'progress') {
+        renderDeferredProgressCharts();
       }
-    } else if (typeof detailSectionEl.scrollIntoView === 'function') {
-      const reduced =
-        typeof window !== 'undefined' &&
-        typeof window.matchMedia === 'function' &&
-        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      detailSectionEl.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'nearest' });
+      if (detailCloseBtn && typeof detailCloseBtn.focus === 'function') {
+        detailCloseBtn.focus({ preventScroll: true });
+      }
+    },
+  });
+  activeViewTimeline = tl;
+
+  if (wasClosed) {
+    const activeRect = activeCard ? activeCard.getBoundingClientRect() : null;
+    const siblingCards = allCards.filter((card) => card !== activeCard);
+    if (siblingCards.length > 0) {
+      tl.to(
+        siblingCards,
+        {
+          x: (i, el) => {
+            if (!activeRect) return i % 2 === 0 ? -90 : 90;
+            const r = el.getBoundingClientRect();
+            return r.left < activeRect.left ? -90 : 90;
+          },
+          autoAlpha: 0,
+          duration: 0.42,
+        },
+        0
+      );
+    }
+    if (deckControls.length > 0) {
+      tl.to(deckControls, { autoAlpha: 0, duration: 0.28 }, 0);
+    }
+    if (activeCard) {
+      tl.to(activeCard, { autoAlpha: 0, duration: 0.25 }, 0.08);
+    }
+
+    tl.fromTo(detailSectionEl, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.35 }, 0);
+
+    if (detailShellEl && activeRect && activeRect.width > 0) {
+      const shellRect = detailShellEl.getBoundingClientRect();
+      const dx = activeRect.left + activeRect.width / 2 - (shellRect.left + shellRect.width / 2);
+      const dy = activeRect.top + activeRect.height / 2 - (shellRect.top + shellRect.height / 2);
+      const sx = Math.max(0.35, activeRect.width / Math.max(1, shellRect.width));
+      const sy = Math.max(0.35, activeRect.height / Math.max(1, shellRect.height));
+
+      tl.fromTo(
+        detailShellEl,
+        { x: dx, y: dy, scaleX: sx, scaleY: sy, autoAlpha: 0.85 },
+        {
+          x: 0,
+          y: 0,
+          scaleX: 1,
+          scaleY: 1,
+          autoAlpha: 1,
+          duration: 0.54,
+          clearProps: 'transform,opacity,visibility',
+        },
+        0.04
+      );
+    } else if (detailShellEl) {
+      tl.fromTo(
+        detailShellEl,
+        { y: 20, scale: 0.96, autoAlpha: 0 },
+        { y: 0, scale: 1, autoAlpha: 1, duration: 0.48, clearProps: 'transform,opacity,visibility' },
+        0.04
+      );
     }
   }
+
+  if (headerEl) {
+    tl.fromTo(
+      headerEl,
+      { autoAlpha: 0, y: 8 },
+      { autoAlpha: 1, y: 0, duration: 0.36, clearProps: 'transform,opacity,visibility' },
+      wasClosed ? 0.28 : 0
+    );
+  }
+  if (stepBlocks.length > 0) {
+    tl.fromTo(
+      stepBlocks,
+      { autoAlpha: 0, y: 12 },
+      {
+        autoAlpha: 1,
+        y: 0,
+        duration: 0.42,
+        stagger: 0.1,
+        clearProps: 'transform,opacity,visibility',
+      },
+      wasClosed ? 0.36 : 0.06
+    );
+  }
 }
 
+/**
+ * Reverses the expansion and returns smoothly to the same active deck card.
+ */
 function closeDetailPanel() {
+  if (openPanelKey === null && detailSectionEl.hidden) return;
   openPanelKey = null;
-  detailSectionEl.hidden = true;
-  for (const panel of DECK_PANELS) {
-    panel.el.hidden = true;
+
+  if (activeViewTimeline && typeof activeViewTimeline.kill === 'function') {
+    activeViewTimeline.kill();
+    activeViewTimeline = null;
   }
-  if (lenisInstance && typeof lenisInstance.resize === 'function') {
-    lenisInstance.resize();
+
+  const reduced = prefersReducedMotion() || typeof gsap === 'undefined';
+  if (reduced) {
+    detailSectionEl.hidden = true;
+    for (const panel of DECK_PANELS) {
+      panel.el.hidden = true;
+    }
+    if (cardDeckInstance && typeof cardDeckInstance.setSuspended === 'function') {
+      cardDeckInstance.setSuspended(false);
+    }
+    if (cardDeckInstance && typeof cardDeckInstance.focusActiveCard === 'function') {
+      cardDeckInstance.focusActiveCard();
+    }
+    return;
+  }
+
+  const activeCard =
+    cardDeckInstance && typeof cardDeckInstance.getActiveCardElement === 'function'
+      ? cardDeckInstance.getActiveCardElement()
+      : null;
+  const allCards =
+    cardDeckInstance && typeof cardDeckInstance.getCardElements === 'function'
+      ? cardDeckInstance.getCardElements()
+      : [];
+  const deckControls =
+    cardDeckInstance && typeof cardDeckInstance.getControlsElements === 'function'
+      ? cardDeckInstance.getControlsElements()
+      : [];
+
+  const finishClose = () => {
+    activeViewTimeline = null;
+    detailSectionEl.hidden = true;
+    for (const panel of DECK_PANELS) {
+      panel.el.hidden = true;
+    }
+    if (allCards.length > 0) {
+      gsap.set(allCards, { clearProps: 'x,opacity,visibility' });
+    }
+    if (deckControls.length > 0) {
+      gsap.set(deckControls, { clearProps: 'opacity,visibility' });
+    }
+    if (cardDeckInstance && typeof cardDeckInstance.setSuspended === 'function') {
+      cardDeckInstance.setSuspended(false);
+    }
+    if (cardDeckInstance && typeof cardDeckInstance.focusActiveCard === 'function') {
+      cardDeckInstance.focusActiveCard();
+    }
+  };
+
+  const tl = gsap.timeline({
+    defaults: { ease: 'power3.inOut' },
+    onComplete: finishClose,
+  });
+  activeViewTimeline = tl;
+
+  if (detailShellEl && activeCard) {
+    const shellRect = detailShellEl.getBoundingClientRect();
+    const activeRect = activeCard.getBoundingClientRect();
+    const dx = activeRect.left + activeRect.width / 2 - (shellRect.left + shellRect.width / 2);
+    const dy = activeRect.top + activeRect.height / 2 - (shellRect.top + shellRect.height / 2);
+    const sx = Math.max(0.35, activeRect.width / Math.max(1, shellRect.width));
+    const sy = Math.max(0.35, activeRect.height / Math.max(1, shellRect.height));
+
+    tl.to(
+      detailShellEl,
+      {
+        x: dx,
+        y: dy,
+        scaleX: sx,
+        scaleY: sy,
+        autoAlpha: 0,
+        duration: 0.42,
+        clearProps: 'transform,opacity,visibility',
+      },
+      0
+    );
+  }
+
+  tl.to(detailSectionEl, { autoAlpha: 0, duration: 0.36, clearProps: 'opacity,visibility' }, 0.04);
+
+  if (allCards.length > 0) {
+    tl.to(allCards, { x: 0, autoAlpha: 1, duration: 0.42 }, 0.08);
+  }
+  if (deckControls.length > 0) {
+    tl.to(deckControls, { autoAlpha: 1, duration: 0.32 }, 0.14);
   }
 }
 
-detailCloseBtn.addEventListener('click', closeDetailPanel);
+if (detailCloseBtn) {
+  detailCloseBtn.addEventListener('click', closeDetailPanel);
+}
+
+if (typeof document !== 'undefined') {
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && openPanelKey !== null) {
+      if (reminderModalEl && !reminderModalEl.hidden) {
+        return;
+      }
+      event.preventDefault();
+      closeDetailPanel();
+    }
+  });
+}
 
 function initCardDeck() {
   if (typeof createCardDeck !== 'function' || !navDeckEl) {
@@ -640,18 +835,20 @@ function initCardDeck() {
 
   cardDeckInstance = createCardDeck(navDeckEl, {
     initialIndex: 0,
+    responsiveSize: true,
     cardLabels: DECK_PANELS.map((panel) => panel.label),
-    onActiveChange() {
-      updateDeckHintText();
+    onActiveChange(index) {
+      if (openPanelKey !== null && DECK_PANELS[index] && openPanelKey !== DECK_PANELS[index].key) {
+        openDetailPanel(DECK_PANELS[index].key);
+      }
     },
     onOpenCard(index) {
       const target = DECK_PANELS[index];
       if (target) {
-        openDetailPanel(target.key, { scroll: true });
+        openDetailPanel(target.key);
       }
     },
   });
-  updateDeckHintText();
 }
 
 /**
@@ -771,18 +968,12 @@ async function loadProfileLinks() {
 
     const { codeforces, leetcode, codechef } = payload.usernames;
     updateProfileButton(cfProfileBtn, codeforces, 'https://codeforces.com/profile/');
-    updateProfileButton(cfPanelProfileBtn, codeforces, 'https://codeforces.com/profile/');
     updateProfileButton(lcProfileBtn, leetcode, 'https://leetcode.com/u/', '/');
-    updateProfileButton(lcPanelProfileBtn, leetcode, 'https://leetcode.com/u/', '/');
     updateProfileButton(ccProfileBtn, codechef, 'https://www.codechef.com/users/');
-    updateProfileButton(ccPanelProfileBtn, codechef, 'https://www.codechef.com/users/');
   } catch {
     updateProfileButton(cfProfileBtn, '');
-    updateProfileButton(cfPanelProfileBtn, '');
     updateProfileButton(lcProfileBtn, '');
-    updateProfileButton(lcPanelProfileBtn, '');
     updateProfileButton(ccProfileBtn, '');
-    updateProfileButton(ccPanelProfileBtn, '');
   }
 }
 
@@ -802,14 +993,8 @@ function showError(message) {
   contestsTableWrapEl.hidden = true;
 
   cfDeckBodyEl.hidden = true;
-  cfDeckRankBadgeEl.hidden = true;
-  cfDeckHandleEl.textContent = 'Unavailable';
   cfDeckErrorMsgEl.textContent = message;
   cfDeckErrorEl.hidden = false;
-
-  progressDeckBodyEl.hidden = true;
-  progressDeckErrorMsgEl.textContent = message;
-  progressDeckErrorEl.hidden = false;
 
   lastRenderedUpdated.codeforces = null;
 }
@@ -839,22 +1024,13 @@ function renderStats(data) {
   cfUpdatedEl.textContent = updatedText;
   lastUpdatedEl.textContent = updatedText;
 
-  // Deck summary card always reflects current snapshot cleanly.
   cfDeckErrorEl.hidden = true;
   cfDeckBodyEl.hidden = false;
-  cfDeckHandleEl.textContent = data.handle;
-  cfDeckRankBadgeEl.textContent = formattedRank;
-  cfDeckRankBadgeEl.style.backgroundColor = badgeBg;
-  cfDeckRankBadgeEl.hidden = false;
   if (data.currentRating !== null) {
     setAnimatedNumber(cfDeckRatingEl, 'cf-deck-rating', data.currentRating);
   } else {
     cfDeckRatingEl.textContent = 'Unrated';
   }
-  cfDeckRatingNoteEl.textContent = `${data.contestsCount} rated contest${data.contestsCount === 1 ? '' : 's'}`;
-  setAnimatedNumber(cfDeckSolvedEl, 'cf-deck-solved', data.uniqueProblemsSolved);
-  const deckDayWord = data.currentStreak === 1 ? 'day' : 'days';
-  cfDeckStreakEl.textContent = `${data.currentStreak} ${deckDayWord}`;
 
   // Skip rebuilding detail table DOM if this exact cached snapshot is already rendered.
   if (lastRenderedUpdated.codeforces === data.lastUpdated) {
@@ -955,7 +1131,6 @@ function showLeetCodeError(message) {
   lcContestsTableWrapEl.hidden = true;
 
   lcDeckBodyEl.hidden = true;
-  lcDeckHandleEl.textContent = 'Unavailable';
   lcDeckErrorMsgEl.textContent = message;
   lcDeckErrorEl.hidden = false;
 
@@ -978,19 +1153,7 @@ function renderLeetCodeStats(data) {
 
   lcDeckErrorEl.hidden = true;
   lcDeckBodyEl.hidden = false;
-  lcDeckHandleEl.textContent = data.username;
-  if (data.hasContestHistory && data.contestRating !== null) {
-    setAnimatedNumber(lcDeckRatingEl, 'lc-deck-rating', data.contestRating);
-    lcDeckRatingEl.classList.remove('deck-hero-value-text');
-    lcDeckRatingNoteEl.textContent = `${data.contestsAttended} rated contest${data.contestsAttended === 1 ? '' : 's'}`;
-  } else {
-    lcDeckRatingEl.textContent = 'No contest history';
-    lcDeckRatingEl.classList.add('deck-hero-value-text');
-    lcDeckRatingNoteEl.textContent = 'No rated contests yet';
-  }
   setAnimatedNumber(lcDeckSolvedEl, 'lc-deck-solved', data.solved.total);
-  const lcDeckDayWord = data.currentStreak === 1 ? 'day' : 'days';
-  lcDeckStreakEl.textContent = `${data.currentStreak} ${lcDeckDayWord}`;
 
   if (lastRenderedUpdated.leetcode === data.lastUpdated) {
     return;
@@ -1152,7 +1315,14 @@ function renderRatingRibbon({ ribbonKey, container, label, color, points, unavai
  * Renders the 3 Codeforces ribbons in "My Progress" from already-fetched data.
  */
 function renderCodeforcesCharts(cfData) {
+  latestChartPayloads.codeforces = cfData;
+  renderProgressDeckCard();
+
+  if (openPanelKey !== 'progress') {
+    return;
+  }
   if (!cfData) {
+    lastRenderedChartsUpdated.codeforces = null;
     renderRatingRibbon({
       ribbonKey: 'cfRating',
       container: cfRatingChartEl,
@@ -1179,9 +1349,10 @@ function renderCodeforcesCharts(cfData) {
   }
 
   // Avoid flashing/rebuilding ribbons when a cached response matches what is already drawn.
-  if (lastRenderedUpdated.codeforces === cfData.lastUpdated) {
+  if (lastRenderedChartsUpdated.codeforces === cfData.lastUpdated) {
     return;
   }
+  lastRenderedChartsUpdated.codeforces = cfData.lastUpdated;
 
   // 1. Codeforces Rating over time (labels: contest dates)
   const ratingPoints = (cfData.ratingHistory || [])
@@ -1239,99 +1410,46 @@ function renderCodeforcesCharts(cfData) {
 /**
  * Updates the compact My Progress deck card with solved-this-week and a small trend line built from real data.
  */
-function renderProgressDeckCard(cfData) {
-  if (!cfData) {
-    progressDeckBodyEl.hidden = true;
-    progressDeckErrorEl.hidden = false;
+function renderProgressDeckCard() {
+  const entries = [
+    latestSummaryStats.codeforces,
+    latestSummaryStats.leetcode,
+    latestSummaryStats.codechef,
+  ];
+  const solvedLoaded = entries.filter((item) => typeof item.solved === 'number');
+  const stillLoading =
+    inFlightRequests.codeforces || inFlightRequests.leetcode || inFlightRequests.codechef;
+
+  if (solvedLoaded.length === 0) {
+    if (stillLoading) {
+      progressDeckLoadingEl.hidden = false;
+      progressDeckBodyEl.hidden = true;
+      progressDeckErrorEl.hidden = true;
+    } else {
+      progressDeckLoadingEl.hidden = true;
+      progressDeckBodyEl.hidden = true;
+      progressDeckErrorEl.hidden = false;
+    }
     return;
   }
 
+  progressDeckLoadingEl.hidden = true;
   progressDeckErrorEl.hidden = true;
   progressDeckBodyEl.hidden = false;
-
-  const weekly = Array.isArray(cfData.weeklySolvedSeries) ? cfData.weeklySolvedSeries : [];
-  const currentWeek = weekly.length > 0 ? weekly[weekly.length - 1] : null;
-  if (currentWeek && typeof currentWeek.count === 'number') {
-    const word = currentWeek.count === 1 ? 'problem' : 'problems';
-    progressDeckWeeklyEl.textContent = `${currentWeek.count} ${word}`;
-    progressDeckWeeklyNoteEl.textContent = `${currentWeek.weekStart} to ${currentWeek.weekEnd} (IST)`;
-  } else {
-    progressDeckWeeklyEl.textContent = 'Not available';
-    progressDeckWeeklyNoteEl.textContent = 'Weekly data unavailable';
-  }
-
-  const series = (cfData.cumulativeSolvedSeries || [])
-    .filter((p) => typeof p.total === 'number')
-    .map((p) => ({ label: p.date, value: p.total }));
-
-  if (series.length < 2) {
-    progressDeckTrendSvgEl.hidden = true;
-    progressDeckTrendEmptyEl.hidden = false;
-    return;
-  }
-
-  progressDeckTrendEmptyEl.hidden = true;
-  progressDeckTrendSvgEl.hidden = false;
-
-  if (
-    typeof document.createElementNS !== 'function' ||
-    typeof CPActivityRibbon === 'undefined' ||
-    typeof CPActivityRibbon.traceCurve !== 'function'
-  ) {
-    return;
-  }
-
-  const SVG_NS = 'http://www.w3.org/2000/svg';
-  const pointsScaled = CPActivityRibbon.traceCurve(series, true);
-  progressDeckTrendSvgEl.setAttribute('viewBox', '0 0 1000 100');
-  progressDeckTrendSvgEl.textContent = '';
-
-  const defs = document.createElementNS(SVG_NS, 'defs');
-  const grad = document.createElementNS(SVG_NS, 'linearGradient');
-  grad.setAttribute('id', 'deck-trend-grad');
-  grad.setAttribute('x1', '0');
-  grad.setAttribute('x2', '0');
-  grad.setAttribute('y1', '0');
-  grad.setAttribute('y2', '100');
-  grad.setAttribute('gradientUnits', 'userSpaceOnUse');
-
-  const stopTop = document.createElementNS(SVG_NS, 'stop');
-  stopTop.setAttribute('stop-color', '#34d399');
-  stopTop.setAttribute('stop-opacity', '0.35');
-  const stopBottom = document.createElementNS(SVG_NS, 'stop');
-  stopBottom.setAttribute('offset', '1');
-  stopBottom.setAttribute('stop-color', '#34d399');
-  stopBottom.setAttribute('stop-opacity', '0.02');
-  grad.append(stopTop, stopBottom);
-  defs.appendChild(grad);
-
-  const areaPath = document.createElementNS(SVG_NS, 'path');
-  areaPath.setAttribute('d', `${pointsScaled.d}L1000 100H0Z`);
-  areaPath.setAttribute('fill', 'url(#deck-trend-grad)');
-
-  const strokePath = document.createElementNS(SVG_NS, 'path');
-  strokePath.setAttribute('d', pointsScaled.d);
-  strokePath.setAttribute('fill', 'none');
-  strokePath.setAttribute('stroke', '#34d399');
-  strokePath.setAttribute('stroke-width', '2.5');
-  strokePath.setAttribute('vector-effect', 'non-scaling-stroke');
-  strokePath.setAttribute('stroke-linecap', 'round');
-  strokePath.setAttribute('stroke-linejoin', 'round');
-
-  const endDot = document.createElementNS(SVG_NS, 'circle');
-  endDot.setAttribute('cx', '1000');
-  endDot.setAttribute('cy', String(pointsScaled.sampleY(1)));
-  endDot.setAttribute('r', '5');
-  endDot.setAttribute('fill', '#34d399');
-
-  progressDeckTrendSvgEl.append(defs, areaPath, strokePath, endDot);
+  const totalSolved = solvedLoaded.reduce((sum, item) => sum + item.solved, 0);
+  setAnimatedNumber(progressDeckTotalEl, 'progress-deck-total', totalSolved, {
+    fromCurrent: true,
+    keepKeyOpen: true,
+  });
 }
 
-/**
- * Renders the LeetCode Rating Over Time ribbon if LeetCode data is available.
- */
 function renderLeetCodeChart(lcData) {
+  latestChartPayloads.leetcode = lcData;
+  if (openPanelKey !== 'progress') {
+    return;
+  }
   if (!lcData) {
+    lastRenderedChartsUpdated.leetcode = null;
     renderRatingRibbon({
       ribbonKey: 'lcRating',
       container: lcRatingChartEl,
@@ -1343,9 +1461,10 @@ function renderLeetCodeChart(lcData) {
     return;
   }
 
-  if (lastRenderedUpdated.leetcode === lcData.lastUpdated) {
+  if (lastRenderedChartsUpdated.leetcode === lcData.lastUpdated) {
     return;
   }
+  lastRenderedChartsUpdated.leetcode = lcData.lastUpdated;
 
   const ratingPoints = !lcData.hasContestHistory
     ? []
@@ -1383,8 +1502,6 @@ function showCodeChefError(message) {
   ccContestsTableWrapEl.hidden = true;
 
   ccDeckBodyEl.hidden = true;
-  ccDeckStarsBadgeEl.hidden = true;
-  ccDeckHandleEl.textContent = 'Unavailable';
   ccDeckErrorMsgEl.textContent = message;
   ccDeckErrorEl.hidden = false;
 
@@ -1425,37 +1542,15 @@ function renderCodeChefStats(data) {
     ccStarsBadgeEl.textContent = `${data.stars}★`;
     ccStarsBadgeEl.style.backgroundColor = '#854d0e';
     ccStarsBadgeEl.hidden = false;
-    ccDeckStarsBadgeEl.textContent = `${data.stars}★`;
-    ccDeckStarsBadgeEl.style.backgroundColor = '#854d0e';
-    ccDeckStarsBadgeEl.hidden = false;
   } else {
     ccStarsBadgeEl.hidden = true;
-    ccDeckStarsBadgeEl.hidden = true;
   }
 
   ccUpdatedEl.textContent = formatLastUpdated(data.lastUpdated, data.fromCache);
 
   ccDeckErrorEl.hidden = true;
   ccDeckBodyEl.hidden = false;
-  ccDeckHandleEl.textContent = data.username;
-  const hasDeckRating = setStatValue(ccDeckRatingEl, data.currentRating, '', 'cc-deck-rating');
-  if (hasDeckRating) {
-    const contestText = `${data.totalContests} rated contest${data.totalContests === 1 ? '' : 's'}`;
-    ccDeckRatingNoteEl.textContent = data.ratingStale
-      ? `Last known · ${contestText} (cached)`
-      : contestText;
-  } else {
-    ccDeckRatingNoteEl.textContent = 'No rating found on profile';
-  }
-  setStatValue(ccDeckSolvedEl, data.totalProblemsSolved, '', 'cc-deck-solved');
-  if (data.currentStreak === null || data.currentStreak === undefined) {
-    ccDeckStreakEl.textContent = 'Not available';
-    ccDeckStreakEl.classList.add('stat-value-text');
-  } else {
-    const ccDayWord = data.currentStreak === 1 ? 'day' : 'days';
-    ccDeckStreakEl.textContent = `${data.currentStreak} ${ccDayWord}`;
-    ccDeckStreakEl.classList.remove('stat-value-text');
-  }
+  setStatValue(ccDeckRatingEl, data.currentRating, '', 'cc-deck-rating');
 
   if (lastRenderedUpdated.codechef === data.lastUpdated) {
     return;
@@ -1550,7 +1645,12 @@ function renderCodeChefStats(data) {
  * Renders the CodeChef Rating Over Time ribbon if CodeChef data is available.
  */
 function renderCodeChefChart(ccData) {
+  latestChartPayloads.codechef = ccData;
+  if (openPanelKey !== 'progress') {
+    return;
+  }
   if (!ccData) {
+    lastRenderedChartsUpdated.codechef = null;
     renderRatingRibbon({
       ribbonKey: 'ccRating',
       container: ccRatingChartEl,
@@ -1562,9 +1662,10 @@ function renderCodeChefChart(ccData) {
     return;
   }
 
-  if (lastRenderedUpdated.codechef === ccData.lastUpdated) {
+  if (lastRenderedChartsUpdated.codechef === ccData.lastUpdated) {
     return;
   }
+  lastRenderedChartsUpdated.codechef = ccData.lastUpdated;
 
   const ratingPoints = (ccData.ratingHistory || [])
     .filter((c) => typeof c.rating === 'number')
@@ -2005,25 +2106,14 @@ function refreshUpcomingRatingBadges() {
     contest._ratingBadgeEl.textContent = badgeInfo.label;
   }
 
-  const nextContest = activeUpcomingContests[0];
-  if (nextContest) {
-    const badgeInfo = getContestRatingBadge(nextContest, latestRatings);
-    upcomingDeckRatingPillEl.className = `rating-pill rating-pill-${badgeInfo.variant}`;
-    upcomingDeckRatingPillEl.textContent = badgeInfo.label;
-  }
 }
 
 /**
- * Updates the Next Upcoming Contest card inside the 3D deck using real contests data.
+ * Updates the Upcoming Contests deck card count using real contests data.
  */
 function renderUpcomingDeckCard(partialErrors = []) {
-  const now = Date.now();
-  const nextContest = activeUpcomingContests[0];
-
-  if (!nextContest) {
+  if (activeUpcomingContests.length === 0) {
     upcomingDeckBodyEl.hidden = true;
-    upcomingDeckRemindBtn.hidden = true;
-    upcomingDeckPartialWarnEl.hidden = true;
     if (partialErrors.length === 0) {
       upcomingDeckErrorEl.hidden = true;
       upcomingDeckEmptyEl.hidden = false;
@@ -2034,38 +2124,8 @@ function renderUpcomingDeckCard(partialErrors = []) {
   upcomingDeckErrorEl.hidden = true;
   upcomingDeckEmptyEl.hidden = true;
   upcomingDeckBodyEl.hidden = false;
-  upcomingDeckRemindBtn.hidden = false;
-
-  upcomingDeckPlatformEl.className = `platform-pill platform-pill-${nextContest.platform}`;
-  upcomingDeckPlatformEl.textContent = nextContest.platformLabel;
-
-  const badgeInfo = getContestRatingBadge(nextContest, latestRatings);
-  upcomingDeckRatingPillEl.className = `rating-pill rating-pill-${badgeInfo.variant}`;
-  upcomingDeckRatingPillEl.textContent = badgeInfo.label;
-
-  upcomingDeckNameEl.textContent = nextContest.name;
-  upcomingDeckIstEl.textContent = formatContestStartIst(nextContest.startTimeMs);
-  upcomingDeckCountdownEl.textContent = formatCountdown(nextContest.startTimeMs - now);
-
-  if (partialErrors.length > 0) {
-    upcomingDeckPartialWarnEl.textContent = `Unavailable: ${partialErrors.map((e) => e.label).join(', ')}`;
-    upcomingDeckPartialWarnEl.hidden = false;
-  } else {
-    upcomingDeckPartialWarnEl.hidden = true;
-  }
+  setAnimatedNumber(upcomingDeckCountEl, 'upcoming-deck-count', activeUpcomingContests.length);
 }
-
-upcomingDeckRemindBtn.addEventListener('pointerdown', (event) => {
-  event.stopPropagation();
-});
-
-upcomingDeckRemindBtn.addEventListener('click', (event) => {
-  event.stopPropagation();
-  const nextContest = activeUpcomingContests[0];
-  if (nextContest) {
-    openReminderModal(nextContest, upcomingDeckRemindBtn);
-  }
-});
 
 for (const profileBtnEl of [cfProfileBtn, lcProfileBtn, ccProfileBtn]) {
   if (profileBtnEl) {
@@ -2082,12 +2142,7 @@ for (const profileBtnEl of [cfProfileBtn, lcProfileBtn, ccProfileBtn]) {
  * Renders the merged upcoming contests table, removing any contest that has already started.
  */
 function updateUpcomingCountBadge() {
-  if (activeUpcomingContests.length > 0) {
-    upcomingCountBadgeEl.textContent = activeUpcomingContests.length;
-    upcomingCountBadgeEl.hidden = false;
-  } else {
-    upcomingCountBadgeEl.hidden = true;
-  }
+  // Upcoming count is shown directly on the closed Upcoming Contests card.
 }
 
 let lastUpcomingPartialErrors = [];
@@ -2195,14 +2250,7 @@ function startUpcomingCountdownTimer() {
       return true;
     });
 
-    if (activeUpcomingContests[0]) {
-      upcomingDeckCountdownEl.textContent = formatCountdown(
-        activeUpcomingContests[0].startTimeMs - now
-      );
-    }
-
     if (removedAny) {
-      updateUpcomingCountBadge();
       renderUpcomingDeckCard(lastUpcomingPartialErrors);
       if (activeUpcomingContests.length === 0) {
         upcomingTableWrapEl.hidden = true;
@@ -2261,7 +2309,6 @@ async function loadUpcomingContests({ forceRefresh = false, background = false }
       upcomingEmptyEl.hidden = true;
       upcomingDeckBodyEl.hidden = true;
       upcomingDeckEmptyEl.hidden = true;
-      upcomingDeckRemindBtn.hidden = true;
       upcomingDeckErrorMsgEl.textContent = errText;
       upcomingDeckErrorEl.hidden = false;
     }
@@ -2732,10 +2779,19 @@ refreshBtn.addEventListener('click', () => {
   loadAllPlatforms(true);
 });
 
-// Initialize smooth scroll (once), subtle GSAP entrance, SpotlightCard tracking, streak reminder UI, and 3D card deck navigation, then load stats.
+// Initialize smooth scroll (once), subtle GSAP entrance, SpotlightCard tracking, streak reminder UI, and 3D card deck navigation, then load stats while intro is visible.
 initSmoothScroll();
 initGsapAnimations();
 initSpotlightCards();
 initStreakReminders();
 initCardDeck();
+if (typeof CPGlassIntro !== 'undefined' && typeof CPGlassIntro.initGlassIntro === 'function') {
+  CPGlassIntro.initGlassIntro({
+    onComplete() {
+      if (cardDeckInstance && typeof cardDeckInstance.focusActiveCard === 'function') {
+        cardDeckInstance.focusActiveCard();
+      }
+    },
+  });
+}
 loadAllPlatforms(false);

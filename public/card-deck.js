@@ -51,10 +51,10 @@
       opacity = Math.max(0, 1 - (az - cfg.visibleCards) * 1.5);
     }
 
-    const brightness = Math.max(0.45, 1 - az * cfg.falloff);
+    const brightness = Math.max(0.56, 1 - az * cfg.falloff);
     const blur =
       cfg.blur > 0 ? Math.min(cfg.blur, (az / Math.max(1, cfg.visibleCards)) * cfg.blur) : 0;
-    const tint = clamp(az * cfg.falloff * 1.05, 0, 0.56);
+    const tint = clamp(az * cfg.falloff * 0.8, 0, 0.36);
 
     return {
       tx,
@@ -81,15 +81,16 @@
       initialIndex = 0,
       cardWidth = 308,
       cardHeight = 346,
+      responsiveSize = false,
       depth = 175,
       spread = 165,
       tilt = 18,
       perspective = 1400,
       visibleCards = 2.4,
-      falloff = 0.22,
-      blur = 3.2,
+      falloff = 0.14,
+      blur = 1.8,
       pushDistance = 68,
-      hoverScale = 1.05,
+      hoverScale = 1.04,
       duration = 560,
       arcDrop = 6,
       loop = true,
@@ -126,9 +127,12 @@
     let pos = activeIndex;
     let hoveredIndex = -1;
     let focusedIndex = -1;
+    let effectiveCardWidth = cardWidth;
+    let effectiveCardHeight = cardHeight;
     let deckScale = 1;
     let effectiveSpread = spread;
     let effectivePush = pushDistance;
+    let suspended = false;
     let destroyed = false;
     let lastInputWasKeyboard = false;
     let suppressClickUntil = 0;
@@ -194,9 +198,25 @@
 
     function updateResponsiveMetrics(width) {
       if (!(width > 0)) return;
-      // Keep card text crisp & legible on small screens while peeking adjacent cards.
-      deckScale = clamp(width / 338, 0.82, 1);
-      const maxWingSpace = Math.max(48, (width - cardWidth * deckScale * 0.44) / 2);
+      if (responsiveSize) {
+        const vh =
+          typeof window !== 'undefined' && window.innerHeight ? window.innerHeight : 760;
+        if (width <= 640) {
+          effectiveCardWidth = clamp(Math.round(width * 0.85), 250, 360);
+          effectiveCardHeight = clamp(Math.round(vh * 0.64), 340, 480);
+          deckScale = 1;
+        } else {
+          effectiveCardHeight = clamp(Math.round(vh * 0.7), 410, 620);
+          effectiveCardWidth = clamp(Math.round(effectiveCardHeight * 0.78), 320, 480);
+          deckScale = clamp(width / (effectiveCardWidth * 1.45), 0.85, 1);
+        }
+        rootEl.style.setProperty('--deck-card-width', `${effectiveCardWidth}px`);
+        rootEl.style.setProperty('--deck-card-height', `${effectiveCardHeight}px`);
+      } else {
+        // Keep card text crisp & legible on small screens while peeking adjacent cards.
+        deckScale = clamp(width / 338, 0.82, 1);
+      }
+      const maxWingSpace = Math.max(48, (width - effectiveCardWidth * deckScale * 0.44) / 2);
       effectiveSpread = Math.min(spread, maxWingSpace);
       effectivePush = Math.min(pushDistance, Math.max(24, effectiveSpread * 0.42));
     }
@@ -226,6 +246,7 @@
     }
 
     function applyBodyToDom(i, body, depthOpacity, shown, zIndex, engaged) {
+      if (suspended) return;
       const cardEl = cardEls[i];
       cardEl.style.transform = `translate(-50%, -50%) scale(${(deckScale * Math.max(0.2, body.scale)).toFixed(4)}) translate3d(${body.tx.toFixed(2)}px, ${body.ty.toFixed(2)}px, ${body.tz.toFixed(2)}px) rotateY(${body.ry.toFixed(3)}deg)`;
       cardEl.style.opacity = depthOpacity.toFixed(3);
@@ -795,6 +816,30 @@
     return {
       getActiveIndex() {
         return activeIndex;
+      },
+      getActiveCardElement() {
+        return cardEls[activeIndex] || null;
+      },
+      getCardElements() {
+        return cardEls.slice();
+      },
+      getControlsElements() {
+        return [prevBtn, nextBtn, dotsContainer].filter(Boolean);
+      },
+      setSuspended(nextSuspended) {
+        suspended = Boolean(nextSuspended);
+        if (suspended) {
+          hoveredIndex = -1;
+          focusedIndex = -1;
+        } else {
+          snapAllToTargets();
+        }
+      },
+      focusActiveCard() {
+        const card = cardEls[activeIndex];
+        if (card && typeof card.focus === 'function') {
+          card.focus({ preventScroll: true });
+        }
       },
       setActiveIndex(index, animate = true) {
         setFocus(index, animate);

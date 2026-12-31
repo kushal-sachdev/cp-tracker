@@ -11,39 +11,27 @@
   <link rel="stylesheet" href="https://unpkg.com/lenis@1.3.27/dist/lenis.css">
   <link rel="stylesheet" href="activity-ribbon.css" />
   <link rel="stylesheet" href="card-deck.css" />
+  <link rel="stylesheet" href="intro-shatter.css" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <main class="container">
-    <!-- Top bar: title, last updated time, and Refresh button -->
-    <header class="top-bar">
-      <div>
-        <h1>Competitive Programming Dashboard</h1>
-        <p class="subtitle">Codeforces, LeetCode, and CodeChef</p>
-      </div>
-
-      <div class="controls">
-        <span id="last-updated" class="last-updated">Not loaded yet</span>
-        <button id="refresh-btn" class="refresh-btn" type="button">Refresh</button>
-      </div>
-    </header>
-
-    <!-- Top summary row: combined solved count (from loaded platforms only) and active streak -->
-    <section class="summary-grid" aria-label="Overall summary">
-      <article class="summary-card">
-        <span class="summary-label">Total problems solved</span>
-        <strong id="summary-total-solved" class="summary-value">--</strong>
-        <span id="summary-solved-note" class="stat-note">Waiting for platform data</span>
-      </article>
-
-      <article class="summary-card">
-        <span class="summary-label">Best current streak</span>
-        <strong id="summary-best-streak" class="summary-value">--</strong>
-        <span id="summary-streak-note" class="stat-note">Waiting for platform data</span>
-      </article>
-    </section>
-
-    <!-- Interactive 3D Depth + Bounce Card Deck Navigation -->
+  <!-- Full-screen dark glass intro (shown once per browser session over the live deck) -->
+  <div
+    id="intro-overlay"
+    class="intro-overlay"
+    role="button"
+    tabindex="0"
+    aria-label="Enter dashboard: Welcome to your competitive coding vault"
+    hidden
+  >
+    <canvas class="intro-canvas" aria-hidden="true"></canvas>
+    <div class="intro-content">
+      <p class="intro-title">Welcome to your competitive coding vault</p>
+      <p class="intro-hint">Click anywhere to enter</p>
+    </div>
+  </div>
+  <main class="deck-viewport">
+    <!-- Card-only landing stage: fills the viewport with no page scroll -->
     <section id="card-deck-section" class="card-deck-section" aria-label="Dashboard card navigation">
       <div
         id="nav-deck"
@@ -67,51 +55,18 @@
               <span class="platform-tag platform-tag-cf">
                 <span class="platform-dot platform-dot-cf" aria-hidden="true"></span>Codeforces
               </span>
-              <div class="deck-card-actions">
-                <span id="cf-deck-rank-badge" class="rank-badge" hidden></span>
-                <a
-                  id="cf-profile-btn"
-                  class="profile-btn"
-                  href="#"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  hidden
-                >View profile</a>
+            </div>
+
+            <div class="deck-card-center">
+              <div id="cf-deck-loading" class="deck-status-pill" hidden>Loading&hellip;</div>
+              <div id="cf-deck-error" class="deck-status-pill deck-status-pill--error" role="alert" hidden>
+                Unavailable
+                <span id="cf-deck-error-msg" class="visually-hidden"></span>
               </div>
-            </div>
-
-            <p id="cf-deck-handle" class="deck-card-sub">Loading profile&hellip;</p>
-
-            <div id="cf-deck-loading" class="status-box loading-box deck-status-box" hidden>
-              Loading Codeforces stats&hellip;
-            </div>
-
-            <div id="cf-deck-error" class="status-box error-box deck-status-box" role="alert" hidden>
-              <strong>Could not load Codeforces stats</strong>
-              <p id="cf-deck-error-msg"></p>
-            </div>
-
-            <div id="cf-deck-body" class="deck-card-body" hidden>
-              <div class="deck-hero-tile">
-                <span class="stat-label">Current rating</span>
-                <strong id="cf-deck-rating" class="deck-hero-value">--</strong>
-                <span id="cf-deck-rating-note" class="stat-note"></span>
+              <div id="cf-deck-body" class="deck-hero-metric" hidden>
+                <strong id="cf-deck-rating" class="deck-hero-number">--</strong>
+                <span class="deck-hero-caption">Current rating</span>
               </div>
-              <div class="deck-mini-grid">
-                <div class="deck-mini-tile">
-                  <span class="stat-label">Solved</span>
-                  <strong id="cf-deck-solved" class="deck-mini-value">--</strong>
-                </div>
-                <div class="deck-mini-tile">
-                  <span class="stat-label">Streak</span>
-                  <strong id="cf-deck-streak" class="deck-mini-value">--</strong>
-                </div>
-              </div>
-            </div>
-
-            <div class="deck-card-footer">
-              <span class="deck-card-cue">Stats &amp; Past Contests</span>
-              <span class="deck-open-pill" aria-hidden="true">Open &darr;</span>
             </div>
           </article>
 
@@ -128,50 +83,18 @@
               <span class="platform-tag platform-tag-lc">
                 <span class="platform-dot platform-dot-lc" aria-hidden="true"></span>LeetCode
               </span>
-              <div class="deck-card-actions">
-                <a
-                  id="lc-profile-btn"
-                  class="profile-btn"
-                  href="#"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  hidden
-                >View profile</a>
+            </div>
+
+            <div class="deck-card-center">
+              <div id="lc-deck-loading" class="deck-status-pill" hidden>Loading&hellip;</div>
+              <div id="lc-deck-error" class="deck-status-pill deck-status-pill--error" role="alert" hidden>
+                Unavailable
+                <span id="lc-deck-error-msg" class="visually-hidden"></span>
               </div>
-            </div>
-
-            <p id="lc-deck-handle" class="deck-card-sub">Loading profile&hellip;</p>
-
-            <div id="lc-deck-loading" class="status-box loading-box deck-status-box" hidden>
-              Loading LeetCode stats&hellip;
-            </div>
-
-            <div id="lc-deck-error" class="status-box error-box deck-status-box" role="alert" hidden>
-              <strong>Could not load LeetCode stats</strong>
-              <p id="lc-deck-error-msg"></p>
-            </div>
-
-            <div id="lc-deck-body" class="deck-card-body" hidden>
-              <div class="deck-hero-tile">
-                <span class="stat-label">Contest rating</span>
-                <strong id="lc-deck-rating" class="deck-hero-value">--</strong>
-                <span id="lc-deck-rating-note" class="stat-note"></span>
+              <div id="lc-deck-body" class="deck-hero-metric" hidden>
+                <strong id="lc-deck-solved" class="deck-hero-number">--</strong>
+                <span class="deck-hero-caption">Problems solved</span>
               </div>
-              <div class="deck-mini-grid">
-                <div class="deck-mini-tile">
-                  <span class="stat-label">Solved</span>
-                  <strong id="lc-deck-solved" class="deck-mini-value">--</strong>
-                </div>
-                <div class="deck-mini-tile">
-                  <span class="stat-label">Streak</span>
-                  <strong id="lc-deck-streak" class="deck-mini-value">--</strong>
-                </div>
-              </div>
-            </div>
-
-            <div class="deck-card-footer">
-              <span class="deck-card-cue">Stats &amp; Past Contests</span>
-              <span class="deck-open-pill" aria-hidden="true">Open &darr;</span>
             </div>
           </article>
 
@@ -188,51 +111,18 @@
               <span class="platform-tag platform-tag-cc">
                 <span class="platform-dot platform-dot-cc" aria-hidden="true"></span>CodeChef
               </span>
-              <div class="deck-card-actions">
-                <span id="cc-deck-stars-badge" class="rank-badge" hidden></span>
-                <a
-                  id="cc-profile-btn"
-                  class="profile-btn"
-                  href="#"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  hidden
-                >View profile</a>
+            </div>
+
+            <div class="deck-card-center">
+              <div id="cc-deck-loading" class="deck-status-pill" hidden>Loading&hellip;</div>
+              <div id="cc-deck-error" class="deck-status-pill deck-status-pill--error" role="alert" hidden>
+                Unavailable
+                <span id="cc-deck-error-msg" class="visually-hidden"></span>
               </div>
-            </div>
-
-            <p id="cc-deck-handle" class="deck-card-sub">Loading profile&hellip;</p>
-
-            <div id="cc-deck-loading" class="status-box loading-box deck-status-box" hidden>
-              Loading CodeChef stats&hellip;
-            </div>
-
-            <div id="cc-deck-error" class="status-box error-box deck-status-box" role="alert" hidden>
-              <strong>Could not load CodeChef stats</strong>
-              <p id="cc-deck-error-msg"></p>
-            </div>
-
-            <div id="cc-deck-body" class="deck-card-body" hidden>
-              <div class="deck-hero-tile">
-                <span class="stat-label">Current rating</span>
-                <strong id="cc-deck-rating" class="deck-hero-value">--</strong>
-                <span id="cc-deck-rating-note" class="stat-note"></span>
+              <div id="cc-deck-body" class="deck-hero-metric" hidden>
+                <strong id="cc-deck-rating" class="deck-hero-number">--</strong>
+                <span class="deck-hero-caption">Current rating</span>
               </div>
-              <div class="deck-mini-grid">
-                <div class="deck-mini-tile">
-                  <span class="stat-label">Solved</span>
-                  <strong id="cc-deck-solved" class="deck-mini-value">--</strong>
-                </div>
-                <div class="deck-mini-tile">
-                  <span class="stat-label">Streak</span>
-                  <strong id="cc-deck-streak" class="deck-mini-value">--</strong>
-                </div>
-              </div>
-            </div>
-
-            <div class="deck-card-footer">
-              <span class="deck-card-cue">Stats &amp; Past Contests</span>
-              <span class="deck-open-pill" aria-hidden="true">Open &darr;</span>
             </div>
           </article>
 
@@ -247,56 +137,24 @@
             <span class="card-deck__tint" aria-hidden="true"></span>
             <div class="deck-card-top">
               <span class="platform-tag platform-tag-upcoming">
-                <span class="platform-dot platform-dot-upcoming" aria-hidden="true"></span>Upcoming
+                <span class="platform-dot platform-dot-upcoming" aria-hidden="true"></span>Upcoming Contests
               </span>
-              <div class="deck-card-actions">
-                <span id="upcoming-count-badge" class="tab-count" hidden></span>
-                <button
-                  id="upcoming-deck-remind-btn"
-                  class="profile-btn remind-btn"
-                  type="button"
-                  hidden
-                >Remind me</button>
+            </div>
+
+            <div class="deck-card-center">
+              <div id="upcoming-deck-loading" class="deck-status-pill" hidden>Loading&hellip;</div>
+              <div id="upcoming-deck-error" class="deck-status-pill deck-status-pill--error" role="alert" hidden>
+                Unavailable
+                <span id="upcoming-deck-error-msg" class="visually-hidden"></span>
               </div>
-            </div>
-
-            <p id="upcoming-deck-sub" class="deck-card-sub">Next scheduled contest</p>
-
-            <div id="upcoming-deck-loading" class="status-box loading-box deck-status-box" hidden>
-              Loading upcoming contests&hellip;
-            </div>
-
-            <div id="upcoming-deck-error" class="status-box error-box deck-status-box" role="alert" hidden>
-              <strong>Could not load upcoming contests</strong>
-              <p id="upcoming-deck-error-msg"></p>
-            </div>
-
-            <p id="upcoming-deck-empty" class="deck-empty-box" hidden>No upcoming contests found</p>
-
-            <div id="upcoming-deck-body" class="deck-card-body" hidden>
-              <div class="deck-hero-tile deck-upcoming-tile">
-                <div class="deck-upcoming-meta-row">
-                  <span id="upcoming-deck-platform" class="platform-pill"></span>
-                  <span id="upcoming-deck-rating-pill" class="rating-pill"></span>
-                </div>
-                <strong id="upcoming-deck-name" class="deck-contest-name"></strong>
+              <div id="upcoming-deck-empty" class="deck-hero-metric" hidden>
+                <strong class="deck-hero-number">0</strong>
+                <span class="deck-hero-caption">Upcoming contests</span>
               </div>
-              <div class="deck-mini-grid">
-                <div class="deck-mini-tile">
-                  <span class="stat-label">Start (IST)</span>
-                  <strong id="upcoming-deck-ist" class="deck-mini-text">--</strong>
-                </div>
-                <div class="deck-mini-tile">
-                  <span class="stat-label">Countdown</span>
-                  <strong id="upcoming-deck-countdown" class="deck-mini-text countdown-cell">--</strong>
-                </div>
+              <div id="upcoming-deck-body" class="deck-hero-metric" hidden>
+                <strong id="upcoming-deck-count" class="deck-hero-number">--</strong>
+                <span class="deck-hero-caption">Upcoming contests</span>
               </div>
-              <p id="upcoming-deck-partial-warn" class="deck-partial-warn" hidden></p>
-            </div>
-
-            <div class="deck-card-footer">
-              <span class="deck-card-cue">All upcoming contests</span>
-              <span class="deck-open-pill" aria-hidden="true">Open &darr;</span>
             </div>
           </article>
 
@@ -315,39 +173,16 @@
               </span>
             </div>
 
-            <p class="deck-card-sub">Codeforces solves &amp; weekly trend</p>
-
-            <div id="progress-deck-loading" class="status-box loading-box deck-status-box" hidden>
-              Loading progress data&hellip;
-            </div>
-
-            <div id="progress-deck-error" class="status-box error-box deck-status-box" role="alert" hidden>
-              <strong>Progress unavailable</strong>
-              <p id="progress-deck-error-msg"></p>
-            </div>
-
-            <div id="progress-deck-body" class="deck-card-body" hidden>
-              <div class="deck-hero-tile deck-progress-weekly-tile">
-                <span class="stat-label">Solved this week</span>
-                <strong id="progress-deck-weekly" class="deck-hero-value">--</strong>
-                <span id="progress-deck-weekly-note" class="stat-note">Current week (IST)</span>
+            <div class="deck-card-center">
+              <div id="progress-deck-loading" class="deck-status-pill" hidden>Loading&hellip;</div>
+              <div id="progress-deck-error" class="deck-status-pill deck-status-pill--error" role="alert" hidden>
+                Unavailable
+                <span id="progress-deck-error-msg" class="visually-hidden"></span>
               </div>
-
-              <div id="progress-deck-trend-wrap" class="deck-trend-box">
-                <svg
-                  id="progress-deck-trend-svg"
-                  class="deck-trend-svg"
-                  viewBox="0 0 240 62"
-                  preserveAspectRatio="none"
-                  aria-hidden="true"
-                ></svg>
-                <p id="progress-deck-trend-empty" class="deck-trend-empty" hidden>Not enough data yet</p>
+              <div id="progress-deck-body" class="deck-hero-metric" hidden>
+                <strong id="progress-deck-total" class="deck-hero-number">--</strong>
+                <span class="deck-hero-caption">Total solved</span>
               </div>
-            </div>
-
-            <div class="deck-card-footer">
-              <span class="deck-card-cue">ActivityRibbon charts</span>
-              <span class="deck-open-pill" aria-hidden="true">Open &darr;</span>
             </div>
           </article>
         </div>
@@ -388,18 +223,29 @@
 
         <div class="card-deck__dots" role="tablist" aria-label="Dashboard deck cards"></div>
       </div>
-
-      <p id="deck-status-hint" class="card-deck-hint">
-        Hover or focus any card to preview &middot; Click the centered card to open its full section below
-      </p>
     </section>
 
-    <!-- Full Section Drawer (opens below the deck when clicking the front card) -->
-    <section id="detail-section" class="platform-section detail-drawer" aria-live="polite" hidden>
-      <div class="detail-drawer-header">
-        <h2 id="detail-title" class="detail-drawer-title">Details</h2>
-        <button id="detail-close-btn" class="profile-btn" type="button">Close</button>
-      </div>
+    <!-- Full-screen Open Card View (expands from the clicked deck card) -->
+    <section
+      id="detail-section"
+      class="detail-overlay"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="detail-title"
+      data-lenis-prevent
+      hidden
+    >
+      <div id="detail-shell" class="detail-shell">
+        <div class="detail-drawer-header">
+          <h2 id="detail-title" class="detail-drawer-title">Details</h2>
+          <div class="detail-header-controls">
+            <span id="last-updated" class="last-updated">Not loaded yet</span>
+            <button id="refresh-btn" class="refresh-btn" type="button">Refresh</button>
+            <button id="detail-close-btn" class="profile-btn" type="button">Close</button>
+          </div>
+        </div>
+
+        <div class="detail-scroll-body">
 
       <!-- Full Section 0: Codeforces (Stats + Past Contests) -->
       <div id="panel-codeforces" class="detail-panel" hidden>
@@ -412,7 +258,7 @@
           </div>
           <div class="card-actions">
             <span id="cf-rank-badge" class="rank-badge" hidden></span>
-            <a id="cf-panel-profile-btn" class="profile-btn" href="#" target="_blank" rel="noopener noreferrer" hidden>View profile</a>
+            <a id="cf-profile-btn" class="profile-btn" href="#" target="_blank" rel="noopener noreferrer" hidden>View profile</a>
           </div>
         </div>
 
@@ -501,7 +347,7 @@
             <a id="lc-handle" class="handle-link" href="#" target="_blank" rel="noopener noreferrer" hidden></a>
           </div>
           <div class="card-actions">
-            <a id="lc-panel-profile-btn" class="profile-btn" href="#" target="_blank" rel="noopener noreferrer" hidden>View profile</a>
+            <a id="lc-profile-btn" class="profile-btn" href="#" target="_blank" rel="noopener noreferrer" hidden>View profile</a>
           </div>
         </div>
 
@@ -525,7 +371,7 @@
             </div>
 
             <div class="stat-card">
-              <span class="stat-label">Current streak</span>
+              <span class="stat-label">Current streak (UTC)</span>
               <strong id="lc-streak" class="stat-value stat-value-hero"></strong>
               <span id="lc-streak-note" class="stat-note"></span>
             </div>
@@ -579,7 +425,7 @@
           </div>
           <div class="card-actions">
             <span id="cc-stars-badge" class="rank-badge" hidden></span>
-            <a id="cc-panel-profile-btn" class="profile-btn" href="#" target="_blank" rel="noopener noreferrer" hidden>View profile</a>
+            <a id="cc-profile-btn" class="profile-btn" href="#" target="_blank" rel="noopener noreferrer" hidden>View profile</a>
           </div>
         </div>
 
@@ -692,13 +538,58 @@
             </table>
           </div>
         </div>
+
+        <!-- Daily Streak Reminder controls (inside Upcoming Contests) -->
+        <div id="streak-reminder-section" class="detail-past-contests">
+          <div class="profile-header">
+            <div class="profile-identity">
+              <h3>Streak Reminder</h3>
+            </div>
+            <span id="streak-reminder-status" class="card-updated">Daily .ics &amp; browser alerts</span>
+          </div>
+
+          <div class="reminder-controls">
+            <div class="reminder-field">
+              <label for="streak-reminder-time">Daily reminder time (IST)</label>
+              <input id="streak-reminder-time" class="time-input" type="time" value="20:00" />
+            </div>
+
+            <button id="streak-ics-btn" class="profile-btn reminder-action-btn" type="button">
+              Download daily .ics
+            </button>
+
+            <label class="toggle-control" for="streak-notify-toggle">
+              <input id="streak-notify-toggle" type="checkbox" />
+              <span>Browser notification while open (if nothing solved today)</span>
+            </label>
+          </div>
+
+          <p id="streak-notify-note" class="reminder-note">
+            Set your daily IST reminder time to download a repeating calendar alert or turn on live browser notifications.
+          </p>
+        </div>
       </div>
 
       <!-- Full Section 4: My Progress -->
       <div id="panel-progress" class="detail-panel" hidden>
-        <div id="progress-section">
+        <!-- Combined solved and best streak summary (inside My Progress) -->
+        <div class="summary-grid" aria-label="Overall summary">
+          <article class="summary-card">
+            <span class="summary-label">Total problems solved</span>
+            <strong id="summary-total-solved" class="summary-value">--</strong>
+            <span id="summary-solved-note" class="stat-note">Waiting for platform data</span>
+          </article>
+
+          <article class="summary-card">
+            <span class="summary-label">Best current streak</span>
+            <strong id="summary-best-streak" class="summary-value">--</strong>
+            <span id="summary-streak-note" class="stat-note">Waiting for platform data</span>
+          </article>
+        </div>
+
+        <div id="progress-section" class="detail-past-contests">
           <div class="progress-header">
-            <h3>All ActivityRibbons</h3>
+            <h3>Progress charts</h3>
             <span class="card-updated">Built from your fetched Codeforces, LeetCode &amp; CodeChef data</span>
           </div>
 
@@ -711,36 +602,8 @@
           </div>
         </div>
       </div>
-    </section>
-
-    <!-- Daily Streak Reminder section -->
-    <section id="streak-reminder-section" class="platform-section">
-      <div class="profile-header">
-        <div class="profile-identity">
-          <h2>Streak Reminder</h2>
         </div>
-        <span id="streak-reminder-status" class="card-updated">Daily .ics &amp; browser alerts</span>
       </div>
-
-      <div class="reminder-controls">
-        <div class="reminder-field">
-          <label for="streak-reminder-time">Daily reminder time (IST)</label>
-          <input id="streak-reminder-time" class="time-input" type="time" value="20:00" />
-        </div>
-
-        <button id="streak-ics-btn" class="profile-btn reminder-action-btn" type="button">
-          Download daily .ics
-        </button>
-
-        <label class="toggle-control" for="streak-notify-toggle">
-          <input id="streak-notify-toggle" type="checkbox" />
-          <span>Browser notification while open (if nothing solved today)</span>
-        </label>
-      </div>
-
-      <p id="streak-notify-note" class="reminder-note">
-        Set your daily IST reminder time to download a repeating calendar alert or turn on live browser notifications.
-      </p>
     </section>
   </main>
 
@@ -813,6 +676,7 @@
   <script src="card-deck.js"></script>
   <script src="activity-ribbon.js"></script>
   <script src="reminders.js"></script>
+  <script src="intro-shatter.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

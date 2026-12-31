@@ -78,11 +78,7 @@ test('app.js GSAP animations respect reduced-motion, do not fight card-deck, and
   standard.context.initGsapAnimations();
   standard.context.initGsapAnimations();
   assert.equal(standard.calls.from.length, 1);
-  assert.deepEqual(Array.from(standard.calls.from[0].targets), [
-    '.summary-card',
-    '.card-deck-section',
-    '#streak-reminder-section',
-  ]);
+  assert.equal(standard.calls.from[0].targets, '.card-deck-section');
 
   const ratingEl = { textContent: '' };
   standard.context.setAnimatedNumber(ratingEl, 'cf-rating', 1542);
