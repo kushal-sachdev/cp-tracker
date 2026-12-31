@@ -24,8 +24,10 @@ function makeElement(id) {
     href: '',
     style: {},
     listeners: {},
-    classList: { add() {}, remove() {} },
+    classList: { add() {}, remove() {}, toggle() {} },
     append() {},
+    appendChild() {},
+    setAttribute() {},
     removeAttribute(attr) {
       if (attr === 'href') this.href = '';
     },
@@ -145,7 +147,7 @@ test('auto-refresh schedules 5m/15m timers, pauses when hidden, checks with cach
     Date,
     Promise,
     Math,
-    Chart: undefined,
+    createActivityRibbon: undefined,
     setTimeout,
     clearTimeout,
     setInterval,

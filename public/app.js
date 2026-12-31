@@ -6,9 +6,26 @@
  * If one platform fails, its card shows a clear error while the other keeps working.
  */
 
-// Top bar elements
+// Top bar & summary row elements
 const refreshBtn = document.getElementById('refresh-btn');
 const lastUpdatedEl = document.getElementById('last-updated');
+const summaryTotalSolvedEl = document.getElementById('summary-total-solved');
+const summarySolvedNoteEl = document.getElementById('summary-solved-note');
+const summaryBestStreakEl = document.getElementById('summary-best-streak');
+const summaryStreakNoteEl = document.getElementById('summary-streak-note');
+
+// Tab elements
+const tabBtnProgress = document.getElementById('tab-btn-progress');
+const tabBtnPast = document.getElementById('tab-btn-past');
+const tabBtnUpcoming = document.getElementById('tab-btn-upcoming');
+const progressSectionEl = document.getElementById('progress-section');
+const pastContestsSectionEl = document.getElementById('past-contests-section');
+const upcomingContestsSectionEl = document.getElementById('upcoming-contests-section');
+const upcomingCountBadgeEl = document.getElementById('upcoming-count-badge');
+
+const cfPastUnavailableEl = document.getElementById('cf-past-unavailable');
+const lcPastUnavailableEl = document.getElementById('lc-past-unavailable');
+const ccPastUnavailableEl = document.getElementById('cc-past-unavailable');
 
 // Codeforces elements
 const loadingBox = document.getElementById('loading-box');
@@ -80,17 +97,12 @@ const ccNoContestsEl = document.getElementById('cc-no-contests');
 const ccContestsTableWrapEl = document.getElementById('cc-contests-table-wrap');
 const ccContestsBodyEl = document.getElementById('cc-contests-body');
 
-// My Progress chart elements
-const cfRatingCanvas = document.getElementById('cf-rating-chart');
-const cfRatingEmptyEl = document.getElementById('cf-rating-empty');
-const lcRatingCanvas = document.getElementById('lc-rating-chart');
-const lcRatingEmptyEl = document.getElementById('lc-rating-empty');
-const ccRatingCanvas = document.getElementById('cc-rating-chart');
-const ccRatingEmptyEl = document.getElementById('cc-rating-empty');
-const cfCumulativeCanvas = document.getElementById('cf-cumulative-chart');
-const cfCumulativeEmptyEl = document.getElementById('cf-cumulative-empty');
-const cfWeeklyCanvas = document.getElementById('cf-weekly-chart');
-const cfWeeklyEmptyEl = document.getElementById('cf-weekly-empty');
+// My Progress ribbon containers
+const cfRatingChartEl = document.getElementById('cf-rating-chart');
+const lcRatingChartEl = document.getElementById('lc-rating-chart');
+const ccRatingChartEl = document.getElementById('cc-rating-chart');
+const cfCumulativeChartEl = document.getElementById('cf-cumulative-chart');
+const cfWeeklyChartEl = document.getElementById('cf-weekly-chart');
 
 // Upcoming Contests elements
 const upcomingUpdatedEl = document.getElementById('upcoming-updated');
@@ -116,8 +128,8 @@ const reminderModalCloseBtn = document.getElementById('reminder-modal-close');
 const reminderGcalLink = document.getElementById('reminder-gcal-link');
 const reminderIcsBtn = document.getElementById('reminder-ics-btn');
 
-// Keep Chart.js instances here so we can cleanly destroy and recreate them on Refresh.
-const progressCharts = {
+// Keep active ActivityRibbon instances here so refreshes destroy old listeners cleanly.
+const progressRibbons = {
   cfRating: null,
   lcRating: null,
   ccRating: null,
@@ -173,10 +185,121 @@ const latestSolveStatus = {
   codechef: null,
 };
 
+// Track real loaded solved counts and streaks per platform for the top summary row.
+// Values stay null unless that platform's API succeeded with real data.
+const latestSummaryStats = {
+  codeforces: { solved: null, streak: null, label: 'Codeforces', short: 'CF', unit: 'IST' },
+  leetcode: { solved: null, streak: null, label: 'LeetCode', short: 'LC', unit: 'UTC' },
+  codechef: { solved: null, streak: null, label: 'CodeChef', short: 'CC', unit: 'IST' },
+};
+
 // Contest reminder modal and daily streak reminder state.
 let selectedReminderContest = null;
 let lastRemindButtonEl = null;
 let streakReminderTimer = null;
+
+/**
+ * Updates the top summary row using ONLY real data from platforms that loaded.
+ * Never invents combined numbers or sums streaks together.
+ */
+function updateSummaryRow() {
+  const entries = [
+    latestSummaryStats.codeforces,
+    latestSummaryStats.leetcode,
+    latestSummaryStats.codechef,
+  ];
+
+  const solvedLoaded = entries.filter((item) => typeof item.solved === 'number');
+  const solvedMissing = entries.filter((item) => typeof item.solved !== 'number');
+
+  if (solvedLoaded.length === 0) {
+    const stillLoading =
+      inFlightRequests.codeforces || inFlightRequests.leetcode || inFlightRequests.codechef;
+    summaryTotalSolvedEl.textContent = stillLoading ? '—' : 'Not available';
+    summarySolvedNoteEl.textContent = stillLoading
+      ? 'Waiting for platform data'
+      : 'No platform solved counts loaded';
+  } else {
+    const totalSolved = solvedLoaded.reduce((sum, item) => sum + item.solved, 0);
+    summaryTotalSolvedEl.textContent = totalSolved;
+
+    const parts = solvedLoaded.map((item) => `${item.short} ${item.solved}`);
+    const note = parts.join(' · ');
+    summarySolvedNoteEl.textContent =
+      solvedMissing.length > 0
+        ? `${note} (${solvedMissing.map((item) => item.label).join(', ')} unavailable)`
+        : note;
+  }
+
+  const streakLoaded = entries.filter((item) => typeof item.streak === 'number');
+  if (streakLoaded.length === 0) {
+    const stillLoading =
+      inFlightRequests.codeforces || inFlightRequests.leetcode || inFlightRequests.codechef;
+    summaryBestStreakEl.textContent = stillLoading ? '—' : 'Not available';
+    summaryStreakNoteEl.textContent = stillLoading
+      ? 'Waiting for platform data'
+      : 'No platform streak data loaded';
+  } else {
+    let best = streakLoaded[0];
+    for (const item of streakLoaded) {
+      if (item.streak > best.streak) {
+        best = item;
+      }
+    }
+
+    const dayWord = best.streak === 1 ? 'day' : 'days';
+    summaryBestStreakEl.textContent = `${best.streak} ${dayWord}`;
+    const streakBreakdown = streakLoaded.map((item) => `${item.short} ${item.streak}d`).join(' · ');
+    summaryStreakNoteEl.textContent =
+      best.streak > 0
+        ? `Highest: ${best.label} (${best.unit}) · ${streakBreakdown}`
+        : `No active streak · ${streakBreakdown}`;
+  }
+}
+
+/**
+ * Switches between the Progress, Past Contests, and Upcoming Contests tabs.
+ */
+function switchTab(targetTab) {
+  const tabs = [
+    { key: 'progress', btn: tabBtnProgress, panel: progressSectionEl },
+    { key: 'past', btn: tabBtnPast, panel: pastContestsSectionEl },
+    { key: 'upcoming', btn: tabBtnUpcoming, panel: upcomingContestsSectionEl },
+  ];
+
+  for (const tab of tabs) {
+    const active = tab.key === targetTab;
+    tab.btn.classList.toggle('is-active', active);
+    tab.btn.setAttribute('aria-selected', active ? 'true' : 'false');
+    tab.btn.tabIndex = active ? 0 : -1;
+    tab.panel.hidden = !active;
+  }
+
+  if (targetTab === 'progress') {
+    for (const ribbon of Object.values(progressRibbons)) {
+      if (ribbon && typeof ribbon.resize === 'function') {
+        ribbon.resize();
+      }
+    }
+  }
+}
+
+const TAB_ORDER = ['progress', 'past', 'upcoming'];
+const TAB_BUTTONS = [tabBtnProgress, tabBtnPast, tabBtnUpcoming];
+TAB_BUTTONS.forEach((btn, index) => {
+  btn.addEventListener('click', () => switchTab(TAB_ORDER[index]));
+  btn.addEventListener('keydown', (event) => {
+    if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
+      event.preventDefault();
+      const delta = event.key === 'ArrowRight' ? 1 : -1;
+      const nextIndex = (index + delta + TAB_ORDER.length) % TAB_ORDER.length;
+      switchTab(TAB_ORDER[nextIndex]);
+      if (typeof TAB_BUTTONS[nextIndex].focus === 'function') {
+        TAB_BUTTONS[nextIndex].focus();
+      }
+    }
+  });
+});
 
 /**
  * Turns "candidate master" into "Candidate Master".
@@ -190,18 +313,33 @@ function formatRankTitle(rank) {
 }
 
 /**
- * Returns Codeforces' official color for each rank.
+ * Returns Codeforces' bright dark-mode text color for each rank.
  */
 function getRankColor(rank) {
   const lower = (rank || '').toLowerCase();
-  if (lower.includes('grandmaster')) return '#dc2626';
-  if (lower.includes('master')) return '#ea580c';
-  if (lower.includes('candidate master')) return '#9333ea';
-  if (lower === 'expert') return '#2563eb';
-  if (lower === 'specialist') return '#0891b2';
-  if (lower === 'pupil') return '#16a34a';
-  if (lower === 'newbie') return '#6b7280';
-  return '#6b7280';
+  if (lower.includes('grandmaster')) return '#f87171';
+  if (lower.includes('master')) return '#fb923c';
+  if (lower.includes('candidate master')) return '#c084fc';
+  if (lower === 'expert') return '#60a5fa';
+  if (lower === 'specialist') return '#22d3ee';
+  if (lower === 'pupil') return '#4ade80';
+  if (lower === 'newbie') return '#9ca3af';
+  return '#9ca3af';
+}
+
+/**
+ * Returns high-contrast badge fill color behind white rank pill text.
+ */
+function getRankBadgeBg(rank) {
+  const lower = (rank || '').toLowerCase();
+  if (lower.includes('grandmaster')) return '#b91c1c';
+  if (lower.includes('master')) return '#c2410c';
+  if (lower.includes('candidate master')) return '#7e22ce';
+  if (lower === 'expert') return '#1d4ed8';
+  if (lower === 'specialist') return '#0e7490';
+  if (lower === 'pupil') return '#15803d';
+  if (lower === 'newbie') return '#3f434e';
+  return '#3f434e';
 }
 
 /**
@@ -294,6 +432,10 @@ function showError(message) {
   cfUpdatedEl.textContent = 'Unavailable';
   errorMessageEl.textContent = message;
   errorBox.hidden = false;
+  cfPastUnavailableEl.textContent = 'Codeforces stats could not be loaded';
+  cfPastUnavailableEl.hidden = false;
+  noContestsEl.hidden = true;
+  contestsTableWrapEl.hidden = true;
   lastRenderedUpdated.codeforces = null;
 }
 
@@ -303,6 +445,7 @@ function showError(message) {
 function renderStats(data) {
   errorBox.hidden = true;
   dashboardEl.hidden = false;
+  cfPastUnavailableEl.hidden = true;
 
   const formattedRank = formatRankTitle(data.rank);
   const formattedMaxRank = formatRankTitle(data.maxRank);
@@ -313,7 +456,7 @@ function renderStats(data) {
   handleLinkEl.hidden = false;
 
   rankBadgeEl.textContent = formattedRank;
-  rankBadgeEl.style.backgroundColor = rankColor;
+  rankBadgeEl.style.backgroundColor = getRankBadgeBg(data.rank);
   rankBadgeEl.hidden = false;
 
   const updatedText = formatLastUpdated(data.lastUpdated, data.fromCache);
@@ -405,6 +548,10 @@ function showLeetCodeError(message) {
   lcUpdatedEl.textContent = 'Unavailable';
   lcErrorMessageEl.textContent = message;
   lcErrorBox.hidden = false;
+  lcPastUnavailableEl.textContent = 'LeetCode stats could not be loaded';
+  lcPastUnavailableEl.hidden = false;
+  lcNoContestsEl.hidden = true;
+  lcContestsTableWrapEl.hidden = true;
   lastRenderedUpdated.leetcode = null;
 }
 
@@ -414,6 +561,7 @@ function showLeetCodeError(message) {
 function renderLeetCodeStats(data) {
   lcErrorBox.hidden = true;
   lcContentEl.hidden = false;
+  lcPastUnavailableEl.hidden = true;
 
   lcHandleEl.textContent = data.username;
   lcHandleEl.href = data.profileUrl;
@@ -485,306 +633,197 @@ function renderLeetCodeStats(data) {
   }
 }
 
+const PLATFORM_ACCENT_COLORS = {
+  codeforces: '#60a5fa',
+  leetcode: '#fb923c',
+  codechef: '#eab308',
+};
+
 /**
- * Destroys an existing Chart.js instance if present.
+ * Destroys an existing ActivityRibbon instance and cleans up its listeners/observers.
  */
-function destroyChart(chartKey) {
-  if (progressCharts[chartKey]) {
-    progressCharts[chartKey].destroy();
-    progressCharts[chartKey] = null;
+function destroyProgressRibbon(ribbonKey) {
+  if (progressRibbons[ribbonKey]) {
+    progressRibbons[ribbonKey].destroy();
+    progressRibbons[ribbonKey] = null;
   }
 }
 
 /**
- * Shows a short message in a chart card instead of rendering an empty or made-up chart.
+ * Mounts an ActivityRibbon (or empty/unavailable card) inside a Progress slot without duplicating nodes.
  */
-function showChartMessage(chartKey, canvas, emptyEl, message) {
-  destroyChart(chartKey);
-  canvas.hidden = true;
-  emptyEl.textContent = message;
-  emptyEl.hidden = false;
-}
+function mountProgressRibbon(ribbonKey, container, options) {
+  destroyProgressRibbon(ribbonKey);
+  if (!container) return;
 
-/**
- * Prepares a canvas for drawing a fresh Chart.js graph.
- */
-function showChartCanvas(chartKey, canvas, emptyEl) {
-  destroyChart(chartKey);
-  emptyEl.hidden = true;
-  canvas.hidden = false;
-}
-
-function shouldReduceMotion() {
-  return (
-    typeof window !== 'undefined' &&
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  );
-}
-
-const CHART_GRID_COLOR = 'rgba(17, 24, 39, 0.06)';
-const CHART_TICK_COLOR = '#647084';
-
-/**
- * Shared helper for Codeforces, LeetCode, and CodeChef Rating Over Time charts.
- * Expects points with: { contestName, date, rating, ratingChange }.
- */
-function renderRatingOverTimeChart({ chartKey, canvas, emptyEl, points, lineColor, emptyMessage, animate = true }) {
-  if (typeof Chart === 'undefined') {
-    showChartMessage(chartKey, canvas, emptyEl, 'Chart library failed to load');
+  if (typeof createActivityRibbon !== 'function') {
+    container.textContent = '';
+    const fallbackEl = document.createElement('p');
+    fallbackEl.className = 'ribbon-fallback-empty';
+    fallbackEl.textContent = options.emptyMessage || 'Not enough data yet';
+    container.appendChild(fallbackEl);
     return;
   }
 
-  if (!points || points.length === 0) {
-    showChartMessage(chartKey, canvas, emptyEl, emptyMessage);
-    return;
-  }
-
-  showChartCanvas(chartKey, canvas, emptyEl);
-
-  progressCharts[chartKey] = new Chart(canvas, {
-    type: 'line',
-    data: {
-      labels: points.map((p) => p.date),
-      datasets: [
-        {
-          label: 'Rating',
-          data: points.map((p) => p.rating),
-          borderColor: lineColor,
-          backgroundColor: lineColor,
-          tension: 0.2,
-          pointRadius: points.length > 30 ? 3 : 5,
-          pointHoverRadius: 7,
-        },
-      ],
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      animation: animate && !shouldReduceMotion() ? undefined : false,
-      plugins: {
-        legend: { display: false },
-        tooltip: {
-          callbacks: {
-            title(items) {
-              const point = points[items[0].dataIndex];
-              return point.contestName;
-            },
-            label(item) {
-              const point = points[item.dataIndex];
-              return `Rating: ${point.rating}`;
-            },
-            afterLabel(item) {
-              const point = points[item.dataIndex];
-              const changeText =
-                point.ratingChange === null || point.ratingChange === undefined
-                  ? 'Initial rated contest'
-                  : `${point.ratingChange >= 0 ? '+' : ''}${point.ratingChange}`;
-              return [`Date: ${point.date} (IST)`, `Change: ${changeText}`];
-            },
-          },
-        },
-      },
-      scales: {
-        x: {
-          grid: { display: false },
-          ticks: { color: CHART_TICK_COLOR, maxRotation: 0, autoSkip: true, maxTicksLimit: 6 },
-        },
-        y: {
-          grace: '10%',
-          grid: { color: CHART_GRID_COLOR },
-          ticks: { color: CHART_TICK_COLOR, precision: 0 },
-        },
-      },
-    },
+  progressRibbons[ribbonKey] = createActivityRibbon(container, {
+    width: '100%',
+    ...options,
   });
 }
 
 /**
- * Renders the 3 Codeforces graphs in "My Progress" from already-fetched data.
+ * Formats the change badge delta on rating charts using real contest rating changes.
  */
-function renderCodeforcesCharts(cfData) {
-  if (!cfData) {
-    showChartMessage(
-      'cfRating',
-      cfRatingCanvas,
-      cfRatingEmptyEl,
-      'Codeforces stats are unavailable right now'
-    );
-    showChartMessage(
-      'cfCumulative',
-      cfCumulativeCanvas,
-      cfCumulativeEmptyEl,
-      'Codeforces stats are unavailable right now'
-    );
-    showChartMessage(
-      'cfWeekly',
-      cfWeeklyCanvas,
-      cfWeeklyEmptyEl,
-      'Codeforces stats are unavailable right now'
-    );
+function formatRatingDelta(point) {
+  if (typeof point.ratingChange !== 'number') {
+    return null;
+  }
+  const sign = point.ratingChange > 0 ? '+' : '';
+  return {
+    value: point.ratingChange,
+    text: `${sign}${point.ratingChange}`,
+    title: `Rating change: ${sign}${point.ratingChange}`,
+  };
+}
+
+/**
+ * Formats contest name and rating change shown when hovering or scrubbing a rating chart.
+ */
+function formatRatingDetail(point) {
+  const contestName = point.contestName || 'Contest';
+  if (typeof point.ratingChange === 'number') {
+    const sign = point.ratingChange > 0 ? '+' : '';
+    return `${contestName} · Change: ${sign}${point.ratingChange}`;
+  }
+  return `${contestName} · Initial rated contest`;
+}
+
+/**
+ * Shared helper for Codeforces, LeetCode, and CodeChef Rating Over Time ribbons.
+ */
+function renderRatingRibbon({ ribbonKey, container, label, color, points, unavailableMessage }) {
+  if (points === null) {
+    mountProgressRibbon(ribbonKey, container, {
+      label,
+      unit: 'rating',
+      color,
+      data: [],
+      emptyMessage: unavailableMessage,
+    });
     return;
   }
 
-  // Avoid flashing/redrawing canvases when a cached response matches what is already drawn.
+  mountProgressRibbon(ribbonKey, container, {
+    label,
+    unit: 'rating',
+    color,
+    height: 115,
+    data: points,
+    formatDelta: formatRatingDelta,
+    formatDetail: formatRatingDetail,
+    emptyMessage: 'Not enough data yet',
+  });
+}
+
+/**
+ * Renders the 3 Codeforces ribbons in "My Progress" from already-fetched data.
+ */
+function renderCodeforcesCharts(cfData) {
+  if (!cfData) {
+    renderRatingRibbon({
+      ribbonKey: 'cfRating',
+      container: cfRatingChartEl,
+      label: 'Codeforces Rating',
+      color: PLATFORM_ACCENT_COLORS.codeforces,
+      points: null,
+      unavailableMessage: 'Codeforces stats are unavailable right now',
+    });
+    mountProgressRibbon('cfCumulative', cfCumulativeChartEl, {
+      label: 'Codeforces Solved',
+      unit: 'problems',
+      color: PLATFORM_ACCENT_COLORS.codeforces,
+      data: [],
+      emptyMessage: 'Codeforces stats are unavailable right now',
+    });
+    mountProgressRibbon('cfWeekly', cfWeeklyChartEl, {
+      label: 'Weekly Solved',
+      unit: 'problems',
+      color: PLATFORM_ACCENT_COLORS.codeforces,
+      data: [],
+      emptyMessage: 'Codeforces stats are unavailable right now',
+    });
+    return;
+  }
+
+  // Avoid flashing/rebuilding ribbons when a cached response matches what is already drawn.
   if (lastRenderedUpdated.codeforces === cfData.lastUpdated) {
     return;
   }
 
-  const animate = lastRenderedUpdated.codeforces === null && !shouldReduceMotion();
+  // 1. Codeforces Rating over time (labels: contest dates)
+  const ratingPoints = (cfData.ratingHistory || [])
+    .filter((c) => typeof c.newRating === 'number')
+    .map((c) => ({
+      label: c.date,
+      value: c.newRating,
+      contestName: c.contestName,
+      ratingChange: c.ratingChange,
+    }));
 
-  // 1. Codeforces Rating over time
-  const ratingPoints = (cfData.ratingHistory || []).map((c) => ({
-    contestName: c.contestName,
-    date: c.date,
-    rating: c.newRating,
-    ratingChange: c.ratingChange,
-  }));
-
-  renderRatingOverTimeChart({
-    chartKey: 'cfRating',
-    canvas: cfRatingCanvas,
-    emptyEl: cfRatingEmptyEl,
+  renderRatingRibbon({
+    ribbonKey: 'cfRating',
+    container: cfRatingChartEl,
+    label: 'Codeforces Rating',
+    color: PLATFORM_ACCENT_COLORS.codeforces,
     points: ratingPoints,
-    lineColor: '#2563eb',
-    emptyMessage: 'No rated Codeforces contests yet',
-    animate,
   });
 
   // 2. Total unique Codeforces problems solved over time (cumulative)
-  const cumulativePoints = cfData.cumulativeSolvedSeries || [];
-  if (typeof Chart === 'undefined') {
-    showChartMessage('cfCumulative', cfCumulativeCanvas, cfCumulativeEmptyEl, 'Chart library failed to load');
-  } else if (cumulativePoints.length === 0) {
-    showChartMessage(
-      'cfCumulative',
-      cfCumulativeCanvas,
-      cfCumulativeEmptyEl,
-      'No accepted Codeforces problems yet'
-    );
-  } else {
-    showChartCanvas('cfCumulative', cfCumulativeCanvas, cfCumulativeEmptyEl);
-    progressCharts.cfCumulative = new Chart(cfCumulativeCanvas, {
-      type: 'line',
-      data: {
-        labels: cumulativePoints.map((p) => p.date),
-        datasets: [
-          {
-            label: 'Unique Solved',
-            data: cumulativePoints.map((p) => p.total),
-            borderColor: '#16a34a',
-            backgroundColor: 'rgba(22, 163, 74, 0.1)',
-            fill: true,
-            tension: 0.15,
-            pointRadius: cumulativePoints.length > 30 ? 2 : 4,
-            pointHoverRadius: 6,
-          },
-        ],
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        animation: animate ? undefined : false,
-        plugins: {
-          legend: { display: false },
-          tooltip: {
-            callbacks: {
-              title(items) {
-                return `Date: ${cumulativePoints[items[0].dataIndex].date} (IST)`;
-              },
-              label(item) {
-                return `Total unique solved: ${cumulativePoints[item.dataIndex].total}`;
-              },
-            },
-          },
-        },
-        scales: {
-          x: {
-            grid: { display: false },
-            ticks: { color: CHART_TICK_COLOR, maxRotation: 0, autoSkip: true, maxTicksLimit: 8 },
-          },
-          y: {
-            beginAtZero: true,
-            grid: { color: CHART_GRID_COLOR },
-            ticks: { color: CHART_TICK_COLOR, precision: 0 },
-          },
-        },
-      },
-    });
-  }
+  const cumulativePoints = (cfData.cumulativeSolvedSeries || []).map((p) => ({
+    label: p.date,
+    value: p.total,
+  }));
 
-  // 3. Problems solved per week for the last 12 weeks (Asia/Kolkata time)
-  const weeklyPoints = cfData.weeklySolvedSeries || [];
-  const hasWeeklySolves = weeklyPoints.some((w) => w.count > 0);
-  if (typeof Chart === 'undefined') {
-    showChartMessage('cfWeekly', cfWeeklyCanvas, cfWeeklyEmptyEl, 'Chart library failed to load');
-  } else if (!hasWeeklySolves) {
-    showChartMessage(
-      'cfWeekly',
-      cfWeeklyCanvas,
-      cfWeeklyEmptyEl,
-      'No accepted Codeforces problems in the last 12 weeks'
-    );
-  } else {
-    showChartCanvas('cfWeekly', cfWeeklyCanvas, cfWeeklyEmptyEl);
-    progressCharts.cfWeekly = new Chart(cfWeeklyCanvas, {
-      type: 'bar',
-      data: {
-        labels: weeklyPoints.map((w) => w.label),
-        datasets: [
-          {
-            label: 'Problems Solved',
-            data: weeklyPoints.map((w) => w.count),
-            backgroundColor: '#0891b2',
-            borderRadius: 4,
-          },
-        ],
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        animation: animate ? undefined : false,
-        plugins: {
-          legend: { display: false },
-          tooltip: {
-            callbacks: {
-              title(items) {
-                const week = weeklyPoints[items[0].dataIndex];
-                return `${week.weekStart} to ${week.weekEnd} (IST)`;
-              },
-              label(item) {
-                return `Unique problems solved: ${weeklyPoints[item.dataIndex].count}`;
-              },
-            },
-          },
-        },
-        scales: {
-          x: {
-            grid: { display: false },
-            ticks: { color: CHART_TICK_COLOR, maxRotation: 45, minRotation: 0 },
-          },
-          y: {
-            beginAtZero: true,
-            grid: { color: CHART_GRID_COLOR },
-            ticks: { color: CHART_TICK_COLOR, precision: 0 },
-          },
-        },
-      },
-    });
-  }
+  mountProgressRibbon('cfCumulative', cfCumulativeChartEl, {
+    label: 'Codeforces Solved',
+    unit: 'problems',
+    color: PLATFORM_ACCENT_COLORS.codeforces,
+    height: 132,
+    data: cumulativePoints,
+    emptyMessage: 'Not enough data yet',
+  });
+
+  // 3. Problems solved per week for the last 12 weeks (labels: week start dates)
+  const weeklyPoints = (cfData.weeklySolvedSeries || []).map((w) => ({
+    label: w.weekStart,
+    value: w.count,
+    weekEnd: w.weekEnd,
+  }));
+
+  mountProgressRibbon('cfWeekly', cfWeeklyChartEl, {
+    label: 'Weekly Solved',
+    unit: 'problems',
+    color: PLATFORM_ACCENT_COLORS.codeforces,
+    height: 115,
+    data: weeklyPoints,
+    formatDetail: (point) => `Week: ${point.label} to ${point.weekEnd} (IST)`,
+    emptyMessage: 'Not enough data yet',
+  });
 }
 
 /**
- * Renders the LeetCode Rating Over Time chart if LeetCode loaded and has contest history.
+ * Renders the LeetCode Rating Over Time ribbon if LeetCode data is available.
  */
 function renderLeetCodeChart(lcData) {
   if (!lcData) {
-    showChartMessage(
-      'lcRating',
-      lcRatingCanvas,
-      lcRatingEmptyEl,
-      'LeetCode stats are unavailable right now'
-    );
+    renderRatingRibbon({
+      ribbonKey: 'lcRating',
+      container: lcRatingChartEl,
+      label: 'LeetCode Rating',
+      color: PLATFORM_ACCENT_COLORS.leetcode,
+      points: null,
+      unavailableMessage: 'LeetCode stats are unavailable right now',
+    });
     return;
   }
 
@@ -792,24 +831,23 @@ function renderLeetCodeChart(lcData) {
     return;
   }
 
-  if (!lcData.hasContestHistory || !lcData.ratingHistory || lcData.ratingHistory.length === 0) {
-    showChartMessage(
-      'lcRating',
-      lcRatingCanvas,
-      lcRatingEmptyEl,
-      'No LeetCode contest rating history yet'
-    );
-    return;
-  }
+  const ratingPoints = !lcData.hasContestHistory
+    ? []
+    : (lcData.ratingHistory || [])
+        .filter((c) => typeof c.rating === 'number')
+        .map((c) => ({
+          label: c.date,
+          value: c.rating,
+          contestName: c.contestName,
+          ratingChange: c.ratingChange,
+        }));
 
-  renderRatingOverTimeChart({
-    chartKey: 'lcRating',
-    canvas: lcRatingCanvas,
-    emptyEl: lcRatingEmptyEl,
-    points: lcData.ratingHistory,
-    lineColor: '#ea580c',
-    emptyMessage: 'No LeetCode contest rating history yet',
-    animate: lastRenderedUpdated.leetcode === null,
+  renderRatingRibbon({
+    ribbonKey: 'lcRating',
+    container: lcRatingChartEl,
+    label: 'LeetCode Rating',
+    color: PLATFORM_ACCENT_COLORS.leetcode,
+    points: ratingPoints,
   });
 }
 
@@ -823,6 +861,10 @@ function showCodeChefError(message) {
   ccUpdatedEl.textContent = 'Unavailable';
   ccErrorMessageEl.textContent = message;
   ccErrorBox.hidden = false;
+  ccPastUnavailableEl.textContent = 'CodeChef stats could not be loaded';
+  ccPastUnavailableEl.hidden = false;
+  ccNoContestsEl.hidden = true;
+  ccContestsTableWrapEl.hidden = true;
   lastRenderedUpdated.codechef = null;
 }
 
@@ -846,6 +888,7 @@ function setStatValue(valueEl, value, suffix = '') {
 function renderCodeChefStats(data) {
   ccErrorBox.hidden = true;
   ccContentEl.hidden = false;
+  ccPastUnavailableEl.hidden = true;
 
   ccHandleEl.textContent = data.username;
   ccHandleEl.href = data.profileUrl;
@@ -853,7 +896,7 @@ function renderCodeChefStats(data) {
 
   if (data.stars !== null && data.stars !== undefined) {
     ccStarsBadgeEl.textContent = `${data.stars}★`;
-    ccStarsBadgeEl.style.backgroundColor = '#92400e';
+    ccStarsBadgeEl.style.backgroundColor = '#854d0e';
     ccStarsBadgeEl.hidden = false;
   } else {
     ccStarsBadgeEl.hidden = true;
@@ -934,16 +977,18 @@ function renderCodeChefStats(data) {
 }
 
 /**
- * Renders the CodeChef Rating Over Time chart if CodeChef loaded and has contest history.
+ * Renders the CodeChef Rating Over Time ribbon if CodeChef data is available.
  */
 function renderCodeChefChart(ccData) {
   if (!ccData) {
-    showChartMessage(
-      'ccRating',
-      ccRatingCanvas,
-      ccRatingEmptyEl,
-      'CodeChef stats are unavailable right now'
-    );
+    renderRatingRibbon({
+      ribbonKey: 'ccRating',
+      container: ccRatingChartEl,
+      label: 'CodeChef Rating',
+      color: PLATFORM_ACCENT_COLORS.codechef,
+      points: null,
+      unavailableMessage: 'CodeChef stats are unavailable right now',
+    });
     return;
   }
 
@@ -951,24 +996,21 @@ function renderCodeChefChart(ccData) {
     return;
   }
 
-  if (!ccData.ratingHistory || ccData.ratingHistory.length === 0) {
-    showChartMessage(
-      'ccRating',
-      ccRatingCanvas,
-      ccRatingEmptyEl,
-      'No CodeChef contest rating history yet'
-    );
-    return;
-  }
+  const ratingPoints = (ccData.ratingHistory || [])
+    .filter((c) => typeof c.rating === 'number')
+    .map((c) => ({
+      label: c.date,
+      value: c.rating,
+      contestName: c.contestName,
+      ratingChange: c.ratingChange,
+    }));
 
-  renderRatingOverTimeChart({
-    chartKey: 'ccRating',
-    canvas: ccRatingCanvas,
-    emptyEl: ccRatingEmptyEl,
-    points: ccData.ratingHistory,
-    lineColor: '#92400e',
-    emptyMessage: 'No CodeChef contest rating history yet',
-    animate: lastRenderedUpdated.codechef === null,
+  renderRatingRibbon({
+    ribbonKey: 'ccRating',
+    container: ccRatingChartEl,
+    label: 'CodeChef Rating',
+    color: PLATFORM_ACCENT_COLORS.codechef,
+    points: ratingPoints,
   });
 }
 
@@ -991,6 +1033,10 @@ async function loadCodeChefStats({ forceRefresh = false, background = false } = 
     const data = await fetchPlatformStats('/api/codechef', forceRefresh);
     latestRatings.codechef = data.currentRating;
     latestSolveStatus.codechef = typeof data.solvedToday === 'boolean' ? data.solvedToday : null;
+    latestSummaryStats.codechef.solved =
+      typeof data.totalProblemsSolved === 'number' ? data.totalProblemsSolved : null;
+    latestSummaryStats.codechef.streak =
+      typeof data.currentStreak === 'number' ? data.currentStreak : null;
     renderCodeChefStats(data);
     renderCodeChefChart(data);
     refreshUpcomingRatingBadges();
@@ -999,6 +1045,8 @@ async function loadCodeChefStats({ forceRefresh = false, background = false } = 
   } catch (err) {
     latestRatings.codechef = undefined;
     latestSolveStatus.codechef = null;
+    latestSummaryStats.codechef.solved = null;
+    latestSummaryStats.codechef.streak = null;
     showCodeChefError(err.message || 'An unexpected error occurred while loading CodeChef stats.');
     renderCodeChefChart(null);
     refreshUpcomingRatingBadges();
@@ -1006,6 +1054,7 @@ async function loadCodeChefStats({ forceRefresh = false, background = false } = 
   } finally {
     inFlightRequests.codechef = false;
     ccLoadingBox.hidden = true;
+    updateSummaryRow();
   }
 }
 
@@ -1027,6 +1076,10 @@ async function loadCodeforcesStats({ forceRefresh = false, background = false } 
     const data = await fetchPlatformStats('/api/codeforces', forceRefresh);
     latestRatings.codeforces = data.currentRating;
     latestSolveStatus.codeforces = Boolean(data.solvedToday);
+    latestSummaryStats.codeforces.solved =
+      typeof data.uniqueProblemsSolved === 'number' ? data.uniqueProblemsSolved : null;
+    latestSummaryStats.codeforces.streak =
+      typeof data.currentStreak === 'number' ? data.currentStreak : null;
     renderStats(data);
     renderCodeforcesCharts(data);
     refreshUpcomingRatingBadges();
@@ -1035,6 +1088,8 @@ async function loadCodeforcesStats({ forceRefresh = false, background = false } 
   } catch (err) {
     latestRatings.codeforces = undefined;
     latestSolveStatus.codeforces = null;
+    latestSummaryStats.codeforces.solved = null;
+    latestSummaryStats.codeforces.streak = null;
     showError(err.message || 'An unexpected error occurred while loading Codeforces stats.');
     renderCodeforcesCharts(null);
     refreshUpcomingRatingBadges();
@@ -1042,6 +1097,7 @@ async function loadCodeforcesStats({ forceRefresh = false, background = false } 
   } finally {
     inFlightRequests.codeforces = false;
     loadingBox.hidden = true;
+    updateSummaryRow();
   }
 }
 
@@ -1063,6 +1119,10 @@ async function loadLeetCodeStats({ forceRefresh = false, background = false } = 
     const data = await fetchPlatformStats('/api/leetcode', forceRefresh);
     latestRatings.leetcode = data.contestRating;
     latestSolveStatus.leetcode = Boolean(data.solvedTodayUtc);
+    latestSummaryStats.leetcode.solved =
+      data.solved && typeof data.solved.total === 'number' ? data.solved.total : null;
+    latestSummaryStats.leetcode.streak =
+      typeof data.currentStreak === 'number' ? data.currentStreak : null;
     renderLeetCodeStats(data);
     renderLeetCodeChart(data);
     refreshUpcomingRatingBadges();
@@ -1071,6 +1131,8 @@ async function loadLeetCodeStats({ forceRefresh = false, background = false } = 
   } catch (err) {
     latestRatings.leetcode = undefined;
     latestSolveStatus.leetcode = null;
+    latestSummaryStats.leetcode.solved = null;
+    latestSummaryStats.leetcode.streak = null;
     showLeetCodeError(err.message || 'An unexpected error occurred while loading LeetCode stats.');
     renderLeetCodeChart(null);
     refreshUpcomingRatingBadges();
@@ -1078,6 +1140,7 @@ async function loadLeetCodeStats({ forceRefresh = false, background = false } = 
   } finally {
     inFlightRequests.leetcode = false;
     lcLoadingBox.hidden = true;
+    updateSummaryRow();
   }
 }
 
@@ -1298,9 +1361,19 @@ function refreshUpcomingRatingBadges() {
 /**
  * Renders the merged upcoming contests table, removing any contest that has already started.
  */
+function updateUpcomingCountBadge() {
+  if (activeUpcomingContests.length > 0) {
+    upcomingCountBadgeEl.textContent = activeUpcomingContests.length;
+    upcomingCountBadgeEl.hidden = false;
+  } else {
+    upcomingCountBadgeEl.hidden = true;
+  }
+}
+
 function renderUpcomingContestsTable() {
   const now = Date.now();
   activeUpcomingContests = activeUpcomingContests.filter((contest) => contest.startTimeMs > now);
+  updateUpcomingCountBadge();
 
   upcomingBodyEl.textContent = '';
 
@@ -1399,10 +1472,13 @@ function startUpcomingCountdownTimer() {
       return true;
     });
 
-    if (removedAny && activeUpcomingContests.length === 0) {
-      upcomingTableWrapEl.hidden = true;
-      upcomingEmptyEl.hidden = false;
-      stopUpcomingCountdownTimer();
+    if (removedAny) {
+      updateUpcomingCountBadge();
+      if (activeUpcomingContests.length === 0) {
+        upcomingTableWrapEl.hidden = true;
+        upcomingEmptyEl.hidden = false;
+        stopUpcomingCountdownTimer();
+      }
     }
   }, 1000);
 }
