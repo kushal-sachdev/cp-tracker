@@ -14,8 +14,44 @@ const { getLeetCodeStats, getUpcomingLeetCodeContests } = require('./platforms/l
 const { getCodeChefStats, getUpcomingCodeChefContests } = require('./platforms/codechef');
 
 const app = express();
-const PORT = process.env.PORT || 3000;
+const PORT = Number(process.env.PORT) || 3000;
+const HOST = process.env.HOST || '0.0.0.0';
 const CONFIG_PATH = path.join(__dirname, 'config.json');
+
+// Limit manual ?refresh=true requests to at most once per minute per platform so visitors cannot flood upstream sites.
+const REFRESH_COOLDOWN_MS = 60 * 1000;
+const lastRefreshTimestamps = {
+  codeforces: 0,
+  leetcode: 0,
+  codechef: 0,
+  upcoming: 0,
+};
+
+function enforceRefreshCooldown(platformKey, label, res, nowMs = Date.now()) {
+  const lastAt = lastRefreshTimestamps[platformKey] || 0;
+  const elapsed = nowMs - lastAt;
+  if (lastAt > 0 && elapsed < REFRESH_COOLDOWN_MS) {
+    const retryAfterSeconds = Math.max(1, Math.ceil((REFRESH_COOLDOWN_MS - elapsed) / 1000));
+    res.set('Retry-After', String(retryAfterSeconds));
+    res.status(429).json({
+      ok: false,
+      rateLimited: true,
+      retryAfterSeconds,
+      error: `${label} can be refreshed at most once a minute. Please wait ${retryAfterSeconds}s.`,
+    });
+    return false;
+  }
+
+  lastRefreshTimestamps[platformKey] = nowMs;
+  return true;
+}
+
+function resetRefreshCooldownsForTests() {
+  lastRefreshTimestamps.codeforces = 0;
+  lastRefreshTimestamps.leetcode = 0;
+  lastRefreshTimestamps.codechef = 0;
+  lastRefreshTimestamps.upcoming = 0;
+}
 
 /**
  * Reads config.json fresh from disk on every request.
@@ -86,8 +122,14 @@ app.get('/api/codeforces', async (req, res) => {
   try {
     const config = loadConfig();
     const forceRefresh = req.query.refresh === 'true' || req.query.refresh === '1';
+    const nowFn = app.locals.nowFn || Date.now;
+    const statsGetter = app.locals.getCodeforcesStats || getCodeforcesStats;
 
-    const stats = await getCodeforcesStats(config.codeforces, { forceRefresh });
+    if (forceRefresh && !enforceRefreshCooldown('codeforces', 'Codeforces', res, nowFn())) {
+      return;
+    }
+
+    const stats = await statsGetter(config.codeforces, { forceRefresh });
     res.json({ ok: true, data: stats });
   } catch (err) {
     const statusCode = err.statusCode || 500;
@@ -106,8 +148,14 @@ app.get('/api/leetcode', async (req, res) => {
   try {
     const config = loadConfig();
     const forceRefresh = req.query.refresh === 'true' || req.query.refresh === '1';
+    const nowFn = app.locals.nowFn || Date.now;
+    const statsGetter = app.locals.getLeetCodeStats || getLeetCodeStats;
 
-    const stats = await getLeetCodeStats(config.leetcode, { forceRefresh });
+    if (forceRefresh && !enforceRefreshCooldown('leetcode', 'LeetCode', res, nowFn())) {
+      return;
+    }
+
+    const stats = await statsGetter(config.leetcode, { forceRefresh });
     res.json({ ok: true, data: stats });
   } catch (err) {
     const statusCode = err.statusCode || 500;
@@ -126,8 +174,14 @@ app.get('/api/codechef', async (req, res) => {
   try {
     const config = loadConfig();
     const forceRefresh = req.query.refresh === 'true' || req.query.refresh === '1';
+    const nowFn = app.locals.nowFn || Date.now;
+    const statsGetter = app.locals.getCodeChefStats || getCodeChefStats;
 
-    const stats = await getCodeChefStats(config.codechef, { forceRefresh });
+    if (forceRefresh && !enforceRefreshCooldown('codechef', 'CodeChef', res, nowFn())) {
+      return;
+    }
+
+    const stats = await statsGetter(config.codechef, { forceRefresh });
     res.json({ ok: true, data: stats });
   } catch (err) {
     const statusCode = err.statusCode || 500;
@@ -201,7 +255,14 @@ async function fetchMergedUpcomingContests(options = {}) {
 app.get('/api/upcoming-contests', async (req, res) => {
   try {
     const forceRefresh = req.query.refresh === 'true' || req.query.refresh === '1';
-    const result = await fetchMergedUpcomingContests({ forceRefresh });
+    const nowFn = app.locals.nowFn || Date.now;
+    const upcomingFetcher = app.locals.fetchMergedUpcomingContests || fetchMergedUpcomingContests;
+
+    if (forceRefresh && !enforceRefreshCooldown('upcoming', 'Upcoming Contests', res, nowFn())) {
+      return;
+    }
+
+    const result = await upcomingFetcher({ forceRefresh });
 
     if (result.contests.length === 0 && result.errors.length === 3) {
       return res.status(502).json({
@@ -228,8 +289,8 @@ app.get('/api/upcoming-contests', async (req, res) => {
 
 // Start the server only when this file is run directly (not when imported in tests).
 if (require.main === module) {
-  const server = app.listen(PORT, () => {
-    console.log(`CP Dashboard is running at http://localhost:${PORT}`);
+  const server = app.listen(PORT, HOST, () => {
+    console.log(`CP Dashboard is running on http://${HOST}:${PORT} (http://localhost:${PORT})`);
   });
 
   server.on('error', (err) => {
@@ -243,4 +304,12 @@ if (require.main === module) {
   });
 }
 
-module.exports = { app, loadConfig, fetchMergedUpcomingContests };
+module.exports = {
+  app,
+  PORT,
+  HOST,
+  REFRESH_COOLDOWN_MS,
+  loadConfig,
+  fetchMergedUpcomingContests,
+  resetRefreshCooldownsForTests,
+};

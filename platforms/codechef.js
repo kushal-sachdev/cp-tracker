@@ -50,6 +50,9 @@ let cache = {
   fetchedAt: 0,
 };
 
+// Last known real rating fields per username so temporary CodeChef profile blanks keep displaying safely.
+let lastKnownRatings = new Map();
+
 // Track when the last CodeChef request finished so we always wait between requests.
 let lastRequestTime = 0;
 
@@ -235,6 +238,22 @@ function parseCodeChefProfileHtml(html, username, fetchedAtMs = Date.now()) {
     }
   }
 
+  // Fallback to Drupal.settings.date_versus_rating.all if all_rating is empty.
+  if (allRating.length === 0) {
+    const drupalMatch = html.match(/"date_versus_rating"\s*:\s*\{\s*"all"\s*:\s*(\[[\s\S]*?\])\s*,/);
+    if (drupalMatch) {
+      hasAllRatingVar = true;
+      try {
+        const parsed = JSON.parse(drupalMatch[1]);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          allRating = parsed;
+        }
+      } catch {
+        // Ignore malformed Drupal rating array.
+      }
+    }
+  }
+
   // Verify this actually looks like a CodeChef profile page before trusting missing fields.
   const hasRatingHeader = /class="rating-header/i.test(html) || /class="rating-number"/i.test(html);
   if (!hasRatingHeader && !hasAllRatingVar) {
@@ -254,6 +273,11 @@ function parseCodeChefProfileHtml(html, username, fetchedAtMs = Date.now()) {
     if (Number.isFinite(parsedRating) && (parsedRating > 0 || allRating.length > 0)) {
       currentRating = parsedRating;
     }
+  } else if (allRating.length > 0) {
+    const lastRating = Number(allRating[allRating.length - 1]?.rating);
+    if (Number.isFinite(lastRating) && lastRating > 0) {
+      currentRating = lastRating;
+    }
   }
 
   // Highest rating: <small>(Highest Rating 3445)</small>
@@ -264,15 +288,33 @@ function parseCodeChefProfileHtml(html, username, fetchedAtMs = Date.now()) {
     if (Number.isFinite(parsedHighest) && (parsedHighest > 0 || allRating.length > 0)) {
       highestRating = parsedHighest;
     }
+  } else if (allRating.length > 0) {
+    const numericRatings = allRating
+      .map((entry) => Number(entry?.rating))
+      .filter((val) => Number.isFinite(val) && val > 0);
+    if (numericRatings.length > 0) {
+      highestRating = Math.max(...numericRatings);
+    }
   }
 
-  // Stars: count star symbols inside <div class="rating-star">...</div>
+  // Stars: prefer <div class="rating-star">, fallback to username star pill (<span class='rating'>1★</span>).
   let stars = null;
   const starBlockMatch = html.match(/<div class="rating-star">([\s\S]*?)<\/div>/i);
   if (starBlockMatch) {
     const starMatches = starBlockMatch[1].match(/&#9733;|★/g) || [];
     if (starMatches.length > 0) {
       stars = starMatches.length;
+    }
+  }
+  if (stars === null) {
+    const starBadgeMatch = html.match(
+      /<span[^>]*class=['"][^'"]*\brating\b[^'"]*['"][^>]*>\s*(\d+)\s*(?:&#9733;|★)/i
+    );
+    if (starBadgeMatch) {
+      const parsedStars = Number(starBadgeMatch[1]);
+      if (Number.isFinite(parsedStars) && parsedStars > 0) {
+        stars = parsedStars;
+      }
     }
   }
 
@@ -472,7 +514,39 @@ async function getCodeChefStats(username, options = {}) {
   inFlightPromise = (async () => {
     const html = await fetchCodeChefProfileHtml(cleanUsername, fetchImpl);
     const fetchedAt = nowFn();
-    const stats = parseCodeChefProfileHtml(html, cleanUsername, fetchedAt);
+    const parsed = parseCodeChefProfileHtml(html, cleanUsername, fetchedAt);
+
+    let stats = {
+      ...parsed,
+      ratingStale: false,
+      ratingCachedAt: null,
+    };
+
+    if (typeof stats.currentRating === 'number') {
+      lastKnownRatings.set(normalizedUsername, {
+        currentRating: stats.currentRating,
+        highestRating: stats.highestRating,
+        stars: stats.stars,
+        ratingHistory: stats.ratingHistory,
+        pastContests: stats.pastContests,
+        totalContests: stats.totalContests,
+        cachedAt: stats.lastUpdated,
+      });
+    } else if (lastKnownRatings.has(normalizedUsername)) {
+      const prev = lastKnownRatings.get(normalizedUsername);
+      const hasHistoryNow = stats.ratingHistory.length > 0;
+      stats = {
+        ...stats,
+        currentRating: prev.currentRating,
+        highestRating: stats.highestRating !== null ? stats.highestRating : prev.highestRating,
+        stars: stats.stars !== null ? stats.stars : prev.stars,
+        ratingHistory: hasHistoryNow ? stats.ratingHistory : prev.ratingHistory,
+        pastContests: hasHistoryNow ? stats.pastContests : prev.pastContests,
+        totalContests: hasHistoryNow ? stats.totalContests : prev.totalContests,
+        ratingStale: true,
+        ratingCachedAt: prev.cachedAt,
+      };
+    }
 
     cache = {
       username: normalizedUsername,
@@ -489,6 +563,28 @@ async function getCodeChefStats(username, options = {}) {
     inFlightPromise = null;
     inFlightUsername = null;
   }
+}
+
+/**
+ * Parses a CodeChef contest date string into UTC milliseconds, assuming IST (+05:30)
+ * if the raw date string has no timezone offset so UTC servers stay accurate.
+ */
+function parseCodeChefDateMs(rawDate) {
+  if (!rawDate || typeof rawDate !== 'string') return NaN;
+  const trimmed = rawDate.trim();
+  if (!trimmed) return NaN;
+
+  // ISO dates that already specify Z or +/-HH:MM parse unambiguously in any server timezone.
+  if (/Z$|[+-]\d{2}:?\d{2}$/i.test(trimmed)) {
+    return Date.parse(trimmed);
+  }
+
+  // Common CodeChef formats without offset (e.g. "2026-01-07 20:00:00" or "07 Jan 2026 20:00:00") are IST.
+  if (/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(:\d{2})?$/.test(trimmed)) {
+    return Date.parse(`${trimmed.replace(' ', 'T')}+05:30`);
+  }
+
+  return Date.parse(`${trimmed} GMT+0530`);
 }
 
 /**
@@ -565,7 +661,7 @@ async function getUpcomingCodeChefContests(options = {}) {
 
     const contests = rawContests
       .map((contest) => {
-        const startTimeMs = Date.parse(
+        const startTimeMs = parseCodeChefDateMs(
           contest.contest_start_date_iso || contest.contest_start_date || ''
         );
         if (!Number.isFinite(startTimeMs)) {
@@ -578,7 +674,7 @@ async function getUpcomingCodeChefContests(options = {}) {
         if (Number.isFinite(durationMinutes) && durationMinutes > 0) {
           durationSeconds = Math.round(durationMinutes * 60);
         } else if (contest.contest_end_date_iso) {
-          const endTimeMs = Date.parse(contest.contest_end_date_iso);
+          const endTimeMs = parseCodeChefDateMs(contest.contest_end_date_iso);
           if (Number.isFinite(endTimeMs) && endTimeMs > startTimeMs) {
             durationSeconds = Math.round((endTimeMs - startTimeMs) / 1000);
           }
@@ -615,6 +711,7 @@ async function getUpcomingCodeChefContests(options = {}) {
  */
 function resetStateForTests() {
   cache = { username: null, data: null, fetchedAt: 0 };
+  lastKnownRatings.clear();
   upcomingCache = { contests: null, fetchedAt: 0 };
   lastRequestTime = 0;
   requestQueue = Promise.resolve();
@@ -630,6 +727,7 @@ module.exports = {
   extractCurrentStreak,
   extractContestSolvedMap,
   normalizeDateString,
+  parseCodeChefDateMs,
   resetStateForTests,
   CACHE_DURATION_MS,
   UPCOMING_CACHE_DURATION_MS,

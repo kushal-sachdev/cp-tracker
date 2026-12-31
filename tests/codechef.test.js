@@ -79,6 +79,26 @@ test('parseCodeChefProfileHtml leaves missing values as null instead of 0 or fak
   assert.equal(stats.pastContests.length, 0);
 });
 
+test('parseCodeChefProfileHtml extracts stars from username pill when rating-header is omitted by CodeChef', () => {
+  const html = `
+    <section class="user-details">
+      <li><label>Username:</label><span><span class='rating'>1&#9733;</span><span>kushal_sachdev</span></span></li>
+    </section>
+    <section class="rating-data-section problems-solved">
+      <h3>Total Problems Solved: 112</h3>
+    </section>
+    <script>
+      var all_rating = [];
+    </script>
+  `;
+
+  const stats = parseCodeChefProfileHtml(html, 'kushal_sachdev');
+  assert.equal(stats.stars, 1);
+  assert.equal(stats.currentRating, null);
+  assert.equal(stats.highestRating, null);
+  assert.equal(stats.totalProblemsSolved, 112);
+});
+
 test('parseCodeChefProfileHtml throws a clear error on Cloudflare challenge pages', () => {
   const blockedHtml = '<html><title>Attention Required! | Cloudflare</title></html>';
   assert.throws(
@@ -142,4 +162,68 @@ test('getCodeChefStats caches for 15 minutes, waits between requests, and detect
     () => getCodeChefStats('nonexistent_xyz', { fetchImpl: notFoundFetch }),
     (err) => err.statusCode === 400 && /was not found/.test(err.message)
   );
+});
+
+test('getCodeChefStats keeps displaying last known rating marked ratingStale if CodeChef temporarily omits rating', async () => {
+  resetStateForTests();
+
+  const ratedHtml = `
+    <div class="rating-header text-center">
+      <div class="rating-number">1225</div>
+      <div class="rating-star"><span>&#9733;</span></div>
+      <small>(Highest Rating 1225)</small>
+    </div>
+    <section class="rating-data-section problems-solved">
+      <h3>Total Problems Solved: 112</h3>
+    </section>
+    <script>
+      var all_rating = [
+        {"code":"START271","rating":"1225","rank":"500","name":"Starters 271(Rated)","end_date":"2026-12-30 22:00:00"}
+      ];
+    </script>
+  `;
+
+  const omittedHtml = `
+    <section class="user-details">
+      <li><label>Username:</label><span><span class='rating'>1&#9733;</span><span>kushal_sachdev</span></span></li>
+    </section>
+    <section class="rating-data-section problems-solved">
+      <h3>Total Problems Solved: 114</h3>
+    </section>
+    <script>var all_rating = [];</script>
+  `;
+
+  let currentHtml = ratedHtml;
+  const mockFetch = async () => ({ ok: true, status: 200, text: async () => currentHtml });
+
+  let fakeNow = 1798700000000;
+  const first = await getCodeChefStats('kushal_sachdev', {
+    fetchImpl: mockFetch,
+    nowFn: () => fakeNow,
+  });
+  assert.equal(first.currentRating, 1225);
+  assert.equal(first.ratingStale, false);
+
+  // CodeChef later omits rating section while solved count increases -> keep 1225 marked stale, update solved to 114
+  currentHtml = omittedHtml;
+  fakeNow += CACHE_DURATION_MS + 1;
+  const fallback = await getCodeChefStats('kushal_sachdev', {
+    fetchImpl: mockFetch,
+    nowFn: () => fakeNow,
+  });
+  assert.equal(fallback.currentRating, 1225);
+  assert.equal(fallback.highestRating, 1225);
+  assert.equal(fallback.stars, 1);
+  assert.equal(fallback.totalProblemsSolved, 114);
+  assert.equal(fallback.pastContests.length, 1);
+  assert.equal(fallback.ratingStale, true);
+  assert.equal(fallback.ratingCachedAt, first.lastUpdated);
+
+  // Different username never inherits another user's cached rating
+  const otherUser = await getCodeChefStats('brand_new_unrated', {
+    fetchImpl: mockFetch,
+    nowFn: () => fakeNow,
+  });
+  assert.equal(otherUser.currentRating, null);
+  assert.equal(otherUser.ratingStale, false);
 });

@@ -1,0 +1,231 @@
+/*
+ * public/card-deck.css
+ *
+ * Combines DepthCarousel (3D depth stack, perspective, tilt, fading, blur, controls, dots)
+ * with BounceCards hover/focus straightening & springy sibling push in a dark developer theme.
+ */
+
+.card-deck-section {
+  position: relative;
+  margin-bottom: 20px;
+  overflow-x: clip;
+  padding-top: 6px;
+}
+
+.card-deck {
+  position: relative;
+  width: 100%;
+  height: 432px;
+  min-height: 360px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  perspective: var(--deck-perspective, 1400px);
+  perspective-origin: 50% 46%;
+  touch-action: pan-y;
+  outline: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: grab;
+}
+
+.card-deck.is-dragging {
+  cursor: grabbing;
+}
+
+.card-deck:focus-visible {
+  outline: 2px solid var(--accent-text, #60a5fa);
+  outline-offset: 4px;
+  border-radius: 16px;
+}
+
+.card-deck__stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+}
+
+.card-deck__card {
+  position: absolute;
+  top: 46%;
+  left: 50%;
+  width: var(--deck-card-width, 308px);
+  height: var(--deck-card-height, 346px);
+  transform-origin: center center;
+  transform: translate(-50%, -50%);
+  border-radius: 18px;
+  background-color: var(--card, #191a1e);
+  border: 1px solid rgba(237, 237, 237, 0.1);
+  box-shadow:
+    0 24px 52px -18px rgba(0, 0, 0, 0.72),
+    0 8px 20px -10px rgba(0, 0, 0, 0.45);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  padding: 18px 20px 16px;
+  cursor: pointer;
+  will-change: transform, opacity, filter;
+  transition: box-shadow 220ms ease, border-color 220ms ease;
+}
+
+.card-deck__card.is-front {
+  border-color: rgba(237, 237, 237, 0.2);
+}
+
+.card-deck__card[data-engaged='true'] {
+  border-color: rgba(237, 237, 237, 0.34);
+  box-shadow:
+    0 30px 64px -16px rgba(0, 0, 0, 0.85),
+    0 12px 26px -10px rgba(0, 0, 0, 0.55);
+}
+
+.card-deck__card:focus-visible {
+  outline: 2px solid var(--accent-text, #60a5fa);
+  outline-offset: 3px;
+}
+
+/* Depth tint overlay applied cleanly over background cards */
+.card-deck__tint {
+  position: absolute;
+  inset: 0;
+  background: var(--deck-tint-color, #05060a);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 6;
+}
+
+/* Prev / Next arrow controls */
+.card-deck__arrow {
+  position: absolute;
+  top: 46%;
+  transform: translateY(-50%);
+  z-index: 3000;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(237, 237, 237, 0.18);
+  border-radius: 999px;
+  background: rgba(25, 26, 30, 0.84);
+  backdrop-filter: blur(8px);
+  color: #ededed;
+  cursor: pointer;
+  transition:
+    background-color 180ms ease,
+    border-color 180ms ease,
+    transform 150ms ease;
+}
+
+.card-deck__arrow:hover {
+  background: rgba(41, 44, 52, 0.96);
+  border-color: rgba(237, 237, 237, 0.38);
+}
+
+.card-deck__arrow:active {
+  transform: translateY(-50%) scale(0.94);
+}
+
+.card-deck__arrow:focus-visible {
+  outline: 2px solid var(--accent-text, #60a5fa);
+  outline-offset: 2px;
+}
+
+.card-deck__arrow--prev {
+  left: 10px;
+}
+
+.card-deck__arrow--next {
+  right: 10px;
+}
+
+/* Dot indicators */
+.card-deck__dots {
+  position: absolute;
+  bottom: 4px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3000;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  background: rgba(18, 19, 22, 0.78);
+  border: 1px solid rgba(237, 237, 237, 0.1);
+  backdrop-filter: blur(6px);
+}
+
+.card-deck__dot {
+  width: 8px;
+  height: 8px;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: rgba(237, 237, 237, 0.32);
+  cursor: pointer;
+  transition:
+    width 220ms ease,
+    background-color 220ms ease;
+}
+
+.card-deck__dot:hover {
+  background: rgba(237, 237, 237, 0.56);
+}
+
+.card-deck__dot.is-active {
+  width: 22px;
+  background: var(--accent-text, #60a5fa);
+}
+
+.card-deck__dot:focus-visible {
+  outline: 2px solid var(--accent-text, #60a5fa);
+  outline-offset: 2px;
+}
+
+.card-deck-hint {
+  margin: 8px 0 0;
+  text-align: center;
+  font-size: 0.8rem;
+  color: var(--muted, #85858f);
+}
+
+@media (max-width: 640px) {
+  .card-deck {
+    height: 404px;
+    min-height: 340px;
+  }
+
+  .card-deck__card {
+    padding: 16px;
+  }
+
+  .card-deck__arrow {
+    width: 34px;
+    height: 34px;
+  }
+
+  .card-deck__arrow--prev {
+    left: 2px;
+  }
+
+  .card-deck__arrow--next {
+    right: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card-deck__card {
+    will-change: auto;
+    transition: none;
+  }
+
+  .card-deck__arrow,
+  .card-deck__dot {
+    transition: none;
+  }
+
+  .card-deck__arrow:active {
+    transform: translateY(-50%);
+  }
+}

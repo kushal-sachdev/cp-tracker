@@ -3,6 +3,9 @@
   "version": "1.0.0",
   "description": "Personal competitive programming dashboard (Phase 1: Codeforces)",
   "main": "server.js",
+  "engines": {
+    "node": ">=20.0.0 <27.0.0"
+  },
   "scripts": {
     "start": "node server.js",
     "test": "node --test"
