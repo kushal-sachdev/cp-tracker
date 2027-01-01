@@ -521,7 +521,7 @@ body.has-3d-slab-deck .card-deck__card > * {
 
 .card-deck__dot.is-active {
   transform: scale(1.35);
-  background: var(--text);
+  background: var(--palette-lilac);
 }
 
 .card-deck__dot:focus-visible {

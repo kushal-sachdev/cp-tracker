@@ -1049,31 +1049,12 @@ function formatRankTitle(rank) {
 /**
  * Returns Codeforces' bright dark-mode text color for each rank.
  */
-function getRankColor(rank) {
-  const lower = (rank || '').toLowerCase();
-  if (lower.includes('grandmaster')) return '#f87171';
-  if (lower.includes('master')) return '#fb923c';
-  if (lower.includes('candidate master')) return '#c084fc';
-  if (lower === 'expert') return '#60a5fa';
-  if (lower === 'specialist') return '#22d3ee';
-  if (lower === 'pupil') return '#4ade80';
-  if (lower === 'newbie') return '#9ca3af';
-  return '#9ca3af';
+function getRankColor() {
+  return 'var(--palette-offwhite)';
 }
 
-/**
- * Returns high-contrast badge fill color behind white rank pill text.
- */
-function getRankBadgeBg(rank) {
-  const lower = (rank || '').toLowerCase();
-  if (lower.includes('grandmaster')) return '#b91c1c';
-  if (lower.includes('master')) return '#c2410c';
-  if (lower.includes('candidate master')) return '#7e22ce';
-  if (lower === 'expert') return '#1d4ed8';
-  if (lower === 'specialist') return '#0e7490';
-  if (lower === 'pupil') return '#15803d';
-  if (lower === 'newbie') return '#3f434e';
-  return '#3f434e';
+function getRankBadgeBg() {
+  return 'var(--palette-charcoal-elevated)';
 }
 
 /**
@@ -1250,6 +1231,7 @@ function renderStats(data) {
     chart: {
       title: 'Rating progression',
       rightBadge: lastDelta !== null ? `${lastDeltaText} last` : '',
+      rightColor: lastDelta !== null && lastDelta < 0 ? '#e07a7a' : '#74c99b',
       points: cfHistory.map((c) => ({ label: c.date, value: c.newRating })),
       emptyText: 'Need at least 2 rated contests for chart',
     },
@@ -1603,10 +1585,15 @@ function renderLeetCodeStats(data) {
   }
 }
 
+const LILAC_ACCENT =
+  typeof document !== 'undefined' && typeof getComputedStyle === 'function'
+    ? getComputedStyle(document.documentElement).getPropertyValue('--palette-lilac').trim() || '#B9A7E8'
+    : '#B9A7E8';
+
 const PLATFORM_ACCENT_COLORS = {
-  codeforces: '#60a5fa',
-  leetcode: '#fb923c',
-  codechef: '#eab308',
+  codeforces: LILAC_ACCENT,
+  leetcode: LILAC_ACCENT,
+  codechef: LILAC_ACCENT,
 };
 
 /**

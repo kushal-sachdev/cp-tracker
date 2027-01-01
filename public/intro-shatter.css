@@ -92,10 +92,7 @@
 }
 
 .intro-title-accent {
-  background: linear-gradient(90deg, var(--intro-title-violet) 0%, var(--intro-title-blue) 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  color: var(--palette-lilac);
 }
 
 .intro-hint {

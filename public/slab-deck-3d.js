@@ -13,77 +13,28 @@
 import * as THREE from 'three';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 
+function getDeckPalette() {
+  const cs = typeof document !== 'undefined' ? getComputedStyle(document.documentElement) : null;
+  const get = (name, fallback) => (cs ? cs.getPropertyValue(name).trim() || fallback : fallback);
+  return {
+    charcoal: get('--palette-charcoal', '#121214'),
+    raised: get('--palette-charcoal-raised', '#18181b'),
+    elevated: get('--palette-charcoal-elevated', '#202024'),
+    offwhite: get('--palette-offwhite', '#EDEAE3'),
+    muted: get('--palette-offwhite-muted', 'rgba(237, 234, 227, 0.58)'),
+    hairline: get('--palette-offwhite-hairline', 'rgba(237, 234, 227, 0.11)'),
+    lilac: get('--palette-lilac', '#B9A7E8'),
+    gain: get('--palette-gain', '#74c99b'),
+    loss: get('--palette-loss', '#e07a7a'),
+  };
+}
+
 const CARD_CONFIGS = [
-  {
-    key: 'codeforces',
-    title: 'Codeforces',
-    accentHex: '#38bdf8',
-    accentSoft: 'rgba(56, 189, 248, 0.24)',
-    rimColor: 0x38bdf8,
-    crystalColor: 0x7dd3fc,
-    crystalEmissive: 0x0284c7,
-    crystalWire: 0xe0f2fe,
-    metalTop: '#ffffff',
-    metalMid: '#e0f2fe',
-    metalBot: '#7dd3fc',
-    crystalType: 'octahedron',
-  },
-  {
-    key: 'leetcode',
-    title: 'LeetCode',
-    accentHex: '#fb923c',
-    accentSoft: 'rgba(251, 146, 60, 0.24)',
-    rimColor: 0xfb923c,
-    crystalColor: 0xfdba74,
-    crystalEmissive: 0xc2410c,
-    crystalWire: 0xffedd5,
-    metalTop: '#ffffff',
-    metalMid: '#ffedd5',
-    metalBot: '#fdba74',
-    crystalType: 'icosahedron',
-  },
-  {
-    key: 'codechef',
-    title: 'CodeChef',
-    accentHex: '#d97757',
-    accentSoft: 'rgba(217, 119, 87, 0.24)',
-    rimColor: 0xd97757,
-    crystalColor: 0xf4a282,
-    crystalEmissive: 0x9a3412,
-    crystalWire: 0xffedd5,
-    metalTop: '#ffffff',
-    metalMid: '#ffedd5',
-    metalBot: '#f4a282',
-    crystalType: 'dodecahedron',
-  },
-  {
-    key: 'upcoming',
-    title: 'Upcoming Contests',
-    accentHex: '#8b5cf6',
-    accentSoft: 'rgba(139, 92, 246, 0.24)',
-    rimColor: 0x8b5cf6,
-    crystalColor: 0xc4b5fd,
-    crystalEmissive: 0x5b21b6,
-    crystalWire: 0xede9fe,
-    metalTop: '#ffffff',
-    metalMid: '#ede9fe',
-    metalBot: '#c4b5fd',
-    crystalType: 'spire',
-  },
-  {
-    key: 'progress',
-    title: 'My Progress',
-    accentHex: '#14b8a6',
-    accentSoft: 'rgba(20, 184, 166, 0.24)',
-    rimColor: 0x14b8a6,
-    crystalColor: 0x5eead4,
-    crystalEmissive: 0x0f766e,
-    crystalWire: 0xccfbf1,
-    metalTop: '#ffffff',
-    metalMid: '#ccfbf1',
-    metalBot: '#5eead4',
-    crystalType: 'hexprism',
-  },
+  { key: 'codeforces', title: 'Codeforces' },
+  { key: 'leetcode', title: 'LeetCode' },
+  { key: 'codechef', title: 'CodeChef' },
+  { key: 'upcoming', title: 'Upcoming Contests' },
+  { key: 'progress', title: 'My Progress' },
 ];
 
 function createRoundedRectShape(width, height, radius) {
@@ -141,32 +92,24 @@ function createCrystalGeometry(type) {
   return g;
 }
 
-function createStudioEnvMap(renderer) {
+function createStudioEnvMap(renderer, pal) {
   const pmrem = new THREE.PMREMGenerator(renderer);
   pmrem.compileEquirectangularShader();
 
   const envScene = new THREE.Scene();
-  envScene.background = new THREE.Color(0x071022);
+  envScene.background = new THREE.Color(pal.charcoal);
 
   const topStrip = new THREE.Mesh(
     new THREE.PlaneGeometry(16, 3.5),
-    new THREE.MeshBasicMaterial({ color: 0xf1f5f9, side: THREE.DoubleSide })
+    new THREE.MeshBasicMaterial({ color: pal.offwhite, side: THREE.DoubleSide })
   );
   topStrip.position.set(0, 6.8, 1.6);
   topStrip.rotation.x = Math.PI / 2;
   envScene.add(topStrip);
 
-  const blueRimPanel = new THREE.Mesh(
-    new THREE.PlaneGeometry(5, 11),
-    new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide })
-  );
-  blueRimPanel.position.set(7.0, 1.6, -0.8);
-  blueRimPanel.rotation.y = -Math.PI / 2.2;
-  envScene.add(blueRimPanel);
-
   const leftFillPanel = new THREE.Mesh(
     new THREE.PlaneGeometry(5, 10),
-    new THREE.MeshBasicMaterial({ color: 0x1e3a5f, side: THREE.DoubleSide })
+    new THREE.MeshBasicMaterial({ color: 0x26262a, side: THREE.DoubleSide })
   );
   leftFillPanel.position.set(-7.0, 1.2, 1.5);
   leftFillPanel.rotation.y = Math.PI / 2.2;
@@ -311,50 +254,50 @@ function drawSparklinePanel(ctx, cfg, panelRect, opts) {
 }
 
 function drawSmokedCardCanvas(canvas, cfg, payload) {
+  const pal = getDeckPalette();
   const W = canvas.width;
   const H = canvas.height;
   const ctx = canvas.getContext('2d');
   ctx.clearRect(0, 0, W, H);
 
-  // Matte smoked dark glass backing (zero purple/blue tint)
+  // Matte charcoal glass backing (#18181b -> #121214)
   const bgGrad = ctx.createLinearGradient(0, 0, W * 0.7, H);
-  bgGrad.addColorStop(0, '#161619');
-  bgGrad.addColorStop(0.5, '#111114');
-  bgGrad.addColorStop(1, '#0c0c0e');
+  bgGrad.addColorStop(0, pal.raised);
+  bgGrad.addColorStop(1, pal.charcoal);
   roundRectPath(ctx, 18, 18, W - 36, H - 36, 58);
   ctx.fillStyle = bgGrad;
   ctx.fill();
 
-  // Soft white top-left light falloff
+  // Soft off-white top-left light falloff
   const topLeftSheen = ctx.createRadialGradient(W * 0.14, H * 0.08, 10, W * 0.18, H * 0.14, W * 0.85);
-  topLeftSheen.addColorStop(0, 'rgba(255, 255, 255, 0.055)');
-  topLeftSheen.addColorStop(0.5, 'rgba(255, 255, 255, 0.015)');
-  topLeftSheen.addColorStop(1, 'rgba(255, 255, 255, 0)');
+  topLeftSheen.addColorStop(0, 'rgba(237, 234, 227, 0.05)');
+  topLeftSheen.addColorStop(0.5, 'rgba(237, 234, 227, 0.015)');
+  topLeftSheen.addColorStop(1, 'rgba(237, 234, 227, 0)');
   ctx.fillStyle = topLeftSheen;
   ctx.fill();
 
-  // Thin 1px neutral border (no neon, no coloured glow)
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.11)';
+  // Thin 1px off-white hairline border
+  ctx.strokeStyle = pal.hairline;
   ctx.lineWidth = 2;
   ctx.stroke();
 
   const padX = 88;
-  // Platform colour used ONLY for its small dot and chart line
-  ctx.fillStyle = cfg.accentHex;
+  // Small neutral off-white dot
+  ctx.fillStyle = pal.offwhite;
   ctx.beginPath();
-  ctx.arc(padX + 12, 98, 10, 0, Math.PI * 2);
+  ctx.arc(padX + 12, 98, 8, 0, Math.PI * 2);
   ctx.fill();
 
   // Regular text: platform name + handle + rank
-  ctx.fillStyle = '#e5e7eb';
+  ctx.fillStyle = pal.offwhite;
   ctx.font = '500 40px "Geist", sans-serif';
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
-  ctx.fillText(cfg.title, padX + 38, 99);
+  ctx.fillText(cfg.title, padX + 36, 99);
 
-  ctx.fillStyle = '#8e939e';
+  ctx.fillStyle = pal.muted;
   ctx.font = '400 30px "Geist", sans-serif';
-  ctx.fillText(payload.subHeader || 'Syncing…', padX + 38, 146);
+  ctx.fillText(payload.subHeader || 'Syncing…', padX + 36, 146);
 
   if (payload.badge) {
     ctx.font = '500 28px "Geist", sans-serif';
@@ -362,12 +305,12 @@ function drawSmokedCardCanvas(canvas, cfg, payload) {
     const pillX = W - padX - pillW;
     const pillY = 72;
     roundRectPath(ctx, pillX, pillY, pillW, 52, 26);
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.05)';
+    ctx.fillStyle = 'rgba(237, 234, 227, 0.05)';
     ctx.fill();
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
+    ctx.strokeStyle = pal.hairline;
     ctx.lineWidth = 1.5;
     ctx.stroke();
-    ctx.fillStyle = '#e5e7eb';
+    ctx.fillStyle = pal.offwhite;
     ctx.textAlign = 'center';
     ctx.fillText(payload.badge, pillX + pillW / 2, pillY + 27);
   }
@@ -379,35 +322,35 @@ function drawSmokedCardCanvas(canvas, cfg, payload) {
   ctx.textBaseline = 'middle';
   const fontSize = String(heroStr).length > 5 ? 160 : 236;
   ctx.font = `600 ${fontSize}px "Geist", sans-serif`;
-  ctx.fillStyle = '#f4f5f7';
+  ctx.fillStyle = pal.offwhite;
   ctx.fillText(String(heroStr), W / 2, heroY);
 
   // Level 3: Muted label (sentence case)
-  ctx.fillStyle = '#8e939e';
+  ctx.fillStyle = pal.muted;
   ctx.font = '400 32px "Geist", sans-serif';
   ctx.fillText(payload.heroCaption || 'Loading', W / 2, 562);
 
-  // Thin hairline divider above chart (no box)
+  // Thin hairline divider above chart
   const innerW = W - padX * 2;
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
+  ctx.strokeStyle = pal.hairline;
   ctx.lineWidth = 1.5;
   ctx.beginPath();
   ctx.moveTo(padX, 628);
   ctx.lineTo(padX + innerW, 628);
   ctx.stroke();
 
-  // Chart area without outer box
+  // Chart or list area
   const chartY = 668;
   const chartH = 340;
   const opts = payload.chart || {};
   ctx.textAlign = 'left';
-  ctx.fillStyle = '#8e939e';
+  ctx.fillStyle = pal.muted;
   ctx.font = '400 30px "Geist", sans-serif';
-  ctx.fillText(opts.title || 'Rating progression', padX, chartY + 12);
+  ctx.fillText(opts.title || 'Progress', padX, chartY + 12);
 
   if (opts.rightBadge) {
     ctx.textAlign = 'right';
-    ctx.fillStyle = '#e5e7eb';
+    ctx.fillStyle = opts.rightColor || pal.offwhite;
     ctx.font = '500 30px "Geist", sans-serif';
     ctx.fillText(opts.rightBadge, padX + innerW, chartY + 12);
   }
@@ -423,7 +366,7 @@ function drawSmokedCardCanvas(canvas, cfg, payload) {
     const plotW = innerW;
     const plotH = chartH - 130;
 
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.07)';
+    ctx.strokeStyle = 'rgba(237, 234, 227, 0.07)';
     ctx.lineWidth = 1.2;
     for (let g = 0; g <= 2; g++) {
       const gy = plotY + (plotH * g) / 2;
@@ -449,8 +392,8 @@ function drawSmokedCardCanvas(canvas, cfg, payload) {
       ctx.quadraticCurveTo(prev.x, prev.y, cx, (prev.y + curr.y) / 2);
       if (i === mapped.length - 1) ctx.lineTo(curr.x, curr.y);
     }
-    // Platform colour used ONLY for the chart line
-    ctx.strokeStyle = cfg.accentHex;
+    // Lilac #B9A7E8 accent for chart line
+    ctx.strokeStyle = pal.lilac;
     ctx.lineWidth = 5;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
@@ -459,25 +402,38 @@ function drawSmokedCardCanvas(canvas, cfg, payload) {
     const lastPt = mapped[mapped.length - 1];
     ctx.beginPath();
     ctx.arc(lastPt.x, lastPt.y, 7.5, 0, Math.PI * 2);
-    ctx.fillStyle = cfg.accentHex;
+    ctx.fillStyle = pal.lilac;
     ctx.fill();
 
-    ctx.fillStyle = '#8e939e';
+    ctx.fillStyle = pal.muted;
     ctx.font = '400 26px "Geist", sans-serif';
     ctx.textAlign = 'left';
     ctx.fillText(`${mapped[0].label} · ${mapped[0].value}`, plotX, chartY + chartH - 18);
     ctx.textAlign = 'right';
     ctx.fillText(`${lastPt.label} · ${lastPt.value}`, plotX + plotW, chartY + chartH - 18);
+  } else if (opts.listLines && opts.listLines.length > 0) {
+    let ly = chartY + 86;
+    for (const line of opts.listLines.slice(0, 3)) {
+      ctx.textAlign = 'left';
+      ctx.fillStyle = pal.offwhite;
+      ctx.font = '500 30px "Geist", sans-serif';
+      ctx.fillText(line.name.slice(0, 34), padX, ly);
+
+      ctx.fillStyle = pal.muted;
+      ctx.font = '400 26px "Geist", sans-serif';
+      ctx.fillText(line.meta, padX, ly + 36);
+      ly += 90;
+    }
   } else {
     ctx.textAlign = 'center';
-    ctx.fillStyle = '#8e939e';
+    ctx.fillStyle = pal.muted;
     ctx.font = '400 28px "Geist", sans-serif';
     ctx.fillText(opts.emptyText || 'Waiting for data…', W / 2, chartY + chartH / 2);
   }
 
-  // Thin hairline divider above stats (no boxes around individual stats)
+  // Thin hairline divider above stats
   const statsTop = 1044;
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
+  ctx.strokeStyle = pal.hairline;
   ctx.lineWidth = 1.5;
   ctx.beginPath();
   ctx.moveTo(padX, statsTop);
@@ -486,7 +442,6 @@ function drawSmokedCardCanvas(canvas, cfg, payload) {
 
   const colW = innerW / 2;
   const rowH = 216;
-  // Subtle cross hairlines separating the 4 stat areas
   ctx.beginPath();
   ctx.moveTo(padX + colW, statsTop + 26);
   ctx.lineTo(padX + colW, statsTop + rowH * 2 - 20);
@@ -503,147 +458,22 @@ function drawSmokedCardCanvas(canvas, cfg, payload) {
     const ty = statsTop + row * rowH + 34;
 
     ctx.textAlign = 'left';
-    ctx.fillStyle = '#8e939e';
+    ctx.fillStyle = pal.muted;
     ctx.font = '400 28px "Geist", sans-serif';
     ctx.fillText(item.label, tx, ty + 16);
 
-    ctx.fillStyle = '#f4f5f7';
+    ctx.fillStyle = item.color || pal.offwhite;
     ctx.font = '600 66px "Geist", sans-serif';
     ctx.fillText(String(item.value), tx, ty + 84);
 
-    ctx.fillStyle = '#8e939e';
+    ctx.fillStyle = pal.muted;
     ctx.font = '400 26px "Geist", sans-serif';
     ctx.fillText(item.sub || '', tx, ty + 136);
   }
 }
 
 function drawCardCanvas(canvas, cfg, payload) {
-  if (cfg.key === 'codeforces') {
-    drawSmokedCardCanvas(canvas, cfg, payload);
-    return;
-  }
-  const W = canvas.width;
-  const H = canvas.height;
-  const ctx = canvas.getContext('2d');
-  ctx.clearRect(0, 0, W, H);
-
-  // Dark violet glass backing matching the indigo/violet GhostFibers backdrop
-  const bgGrad = ctx.createLinearGradient(0, 0, 0, H);
-  bgGrad.addColorStop(0, '#1c123c');
-  bgGrad.addColorStop(0.28, 'rgba(20, 12, 44, 0.34)');
-  bgGrad.addColorStop(0.56, 'rgba(13, 8, 30, 0.68)');
-  bgGrad.addColorStop(1, '#090616');
-  roundRectPath(ctx, 18, 18, W - 36, H - 36, 62);
-  ctx.fillStyle = bgGrad;
-  ctx.fill();
-
-  // Soft diagonal glass reflection sheen across the violet glass surface
-  const diagGrad = ctx.createLinearGradient(0, 0, W * 0.9, H * 0.72);
-  diagGrad.addColorStop(0, 'rgba(237, 233, 254, 0.14)');
-  diagGrad.addColorStop(0.32, `${cfg.accentHex}18`);
-  diagGrad.addColorStop(0.55, 'rgba(255, 255, 255, 0)');
-  ctx.fillStyle = diagGrad;
-  ctx.fill();
-
-  // Accent-tinted inner bevel stroke
-  ctx.strokeStyle = `${cfg.accentHex}66`;
-  ctx.lineWidth = 3.2;
-  ctx.stroke();
-
-  const padX = 82;
-  ctx.fillStyle = cfg.accentHex;
-  ctx.beginPath();
-  ctx.arc(padX + 14, 96, 12, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.fillStyle = '#ffffff';
-  ctx.font = '600 44px "Host Grotesk", sans-serif';
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(cfg.title, padX + 44, 97);
-
-  ctx.fillStyle = '#cbd5e1';
-  ctx.font = '500 33px "Atkinson Hyperlegible Mono", monospace';
-  ctx.fillText(payload.subHeader || 'Syncing…', padX + 44, 150);
-
-  if (payload.badge) {
-    ctx.font = '600 32px "Host Grotesk", sans-serif';
-    const pillW = Math.max(180, ctx.measureText(payload.badge).width + 62);
-    const pillX = W - padX - pillW;
-    const pillY = 66;
-    roundRectPath(ctx, pillX, pillY, pillW, 60, 30);
-    ctx.fillStyle = cfg.accentSoft;
-    ctx.fill();
-    ctx.strokeStyle = cfg.accentHex;
-    ctx.lineWidth = 2.4;
-    ctx.stroke();
-    ctx.fillStyle = '#ffffff';
-    ctx.textAlign = 'center';
-    ctx.fillText(payload.badge, pillX + pillW / 2, pillY + 31);
-  }
-
-  // Big metallic hero metric over the crystal
-  const heroStr = payload.heroValue ?? '—';
-  const heroY = 472;
-  ctx.save();
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  const fontSize = String(heroStr).length > 5 ? 168 : 244;
-  ctx.font = `700 ${fontSize}px "Host Grotesk", sans-serif`;
-  ctx.shadowColor = 'rgba(2, 8, 23, 0.72)';
-  ctx.shadowBlur = 38;
-  ctx.shadowOffsetY = 14;
-  const metalGrad = ctx.createLinearGradient(0, heroY - 120, 0, heroY + 120);
-  metalGrad.addColorStop(0, cfg.metalTop);
-  metalGrad.addColorStop(0.55, cfg.metalMid);
-  metalGrad.addColorStop(1, cfg.metalBot);
-  ctx.fillStyle = metalGrad;
-  ctx.fillText(String(heroStr), W / 2, heroY);
-  ctx.restore();
-
-  ctx.textAlign = 'center';
-  ctx.fillStyle = '#e2e8f0';
-  ctx.font = '600 37px "Host Grotesk", sans-serif';
-  ctx.fillText(payload.heroCaption || 'LOADING', W / 2, 622);
-
-  // Middle chart / preview section
-  const chartRect = { x: padX, y: 690, w: W - padX * 2, h: 382 };
-  drawSparklinePanel(ctx, cfg, chartRect, payload.chart || {});
-
-  // Lower 2x2 stat tiles (~25% bigger and brighter labels & values)
-  const statsTop = 1104;
-  const gap = 26;
-  const tileW = (chartRect.w - gap) / 2;
-  const tileH = 196;
-
-  const tiles = payload.tiles || [];
-  for (let idx = 0; idx < 4; idx++) {
-    const item = tiles[idx] || { label: '—', value: '—', sub: '' };
-    const col = idx % 2;
-    const row = Math.floor(idx / 2);
-    const tx = padX + col * (tileW + gap);
-    const ty = statsTop + row * (tileH + gap);
-
-    roundRectPath(ctx, tx, ty, tileW, tileH, 30);
-    ctx.fillStyle = 'rgba(18, 12, 38, 0.76)';
-    ctx.fill();
-    ctx.strokeStyle = `${cfg.accentHex}44`;
-    ctx.lineWidth = 2.2;
-    ctx.stroke();
-
-    ctx.textAlign = 'left';
-    ctx.fillStyle = '#cbd5e1';
-    ctx.font = '600 29px "Host Grotesk", sans-serif';
-    ctx.fillText(item.label, tx + 30, ty + 46);
-
-    ctx.fillStyle = item.color || '#ffffff';
-    ctx.font = '700 68px "Atkinson Hyperlegible Mono", monospace';
-    ctx.fillText(String(item.value), tx + 30, ty + 114);
-
-    ctx.fillStyle = '#cbd5e1';
-    ctx.font = '500 27px "Host Grotesk", sans-serif';
-    ctx.fillText(item.sub || '', tx + 30, ty + 162);
-  }
+  drawSmokedCardCanvas(canvas, cfg, payload);
 }
 
 function initSharedSlabDeck3D() {
@@ -672,7 +502,8 @@ function initSharedSlabDeck3D() {
 
   const scene = new THREE.Scene();
 
-  const envMap = createStudioEnvMap(renderer);
+  const pal = getDeckPalette();
+  const envMap = createStudioEnvMap(renderer, pal);
   scene.environment = envMap;
 
   const camera = new THREE.PerspectiveCamera(36, window.innerWidth / Math.max(1, window.innerHeight), 0.1, 45);
@@ -690,15 +521,15 @@ function initSharedSlabDeck3D() {
   }
   updateCameraFraming();
 
-  const hemi = new THREE.HemisphereLight(0xe0f2fe, 0x061021, 0.92);
+  const hemi = new THREE.HemisphereLight(pal.offwhite, pal.charcoal, 0.65);
   scene.add(hemi);
 
-  const keyLight = new THREE.DirectionalLight(0xf8fafc, 3.2);
-  keyLight.position.set(-3.4, 5.2, 5.6);
+  const keyLight = new THREE.DirectionalLight(pal.offwhite, 2.2);
+  keyLight.position.set(-4.2, 5.2, 5.6);
   scene.add(keyLight);
 
-  const rimLight = new THREE.SpotLight(0x38bdf8, 24, 22, Math.PI / 3.5, 0.65, 1.15);
-  rimLight.position.set(4.8, 3.0, -1.6);
+  const rimLight = new THREE.SpotLight(pal.offwhite, 4, 22, Math.PI / 3.5, 0.65, 1.15);
+  rimLight.position.set(-4.2, 4.8, 4.2);
   scene.add(rimLight);
 
   const floorGeo = new THREE.PlaneGeometry(32, 32);
@@ -706,7 +537,7 @@ function initSharedSlabDeck3D() {
     clipBias: 0.003,
     textureWidth: Math.floor(window.innerWidth * Math.min(window.devicePixelRatio || 1, 1.5)),
     textureHeight: Math.floor(window.innerHeight * Math.min(window.devicePixelRatio || 1, 1.5)),
-    color: 0x6b7fa8,
+    color: 0x3a3a40,
   });
   reflector.material.transparent = true;
   reflector.material.depthWrite = false;
@@ -723,9 +554,9 @@ function initSharedSlabDeck3D() {
 
   const glowMat = new THREE.MeshBasicMaterial({
     map: createFloorGlowTexture(),
-    color: 0x38bdf8,
+    color: 0x26262a,
     transparent: true,
-    opacity: 0.28,
+    opacity: 0.14,
     depthWrite: false,
   });
   const glowPlane = new THREE.Mesh(new THREE.PlaneGeometry(7.2, 4.6), glowMat);
@@ -750,59 +581,35 @@ function initSharedSlabDeck3D() {
   slabGeo.center();
 
   const slabs = CARD_CONFIGS.map((cfg) => {
-    const isCf = cfg.key === 'codeforces';
     const group = new THREE.Group();
     scene.add(group);
 
-    const mat = new THREE.MeshPhysicalMaterial(
-      isCf
-        ? {
-            color: 0x131316,
-            transmission: 0.14,
-            transparent: true,
-            opacity: 1,
-            roughness: 0.34,
-            metalness: 0.04,
-            ior: 1.48,
-            thickness: 0.4,
-            clearcoat: 0.25,
-            clearcoatRoughness: 0.32,
-            envMapIntensity: 0.75,
-          }
-        : {
-            color: 0x160e2e,
-            transmission: 0.28,
-            transparent: true,
-            opacity: 1,
-            roughness: 0.06,
-            metalness: 0.08,
-            ior: 1.56,
-            thickness: 0.78,
-            clearcoat: 1.0,
-            clearcoatRoughness: 0.06,
-            envMapIntensity: 1.7,
-            attenuationColor: new THREE.Color(cfg.rimColor),
-            attenuationDistance: 1.4,
-          }
-    );
+    const mat = new THREE.MeshPhysicalMaterial({
+      color: pal.raised,
+      transmission: 0.14,
+      transparent: true,
+      opacity: 1,
+      roughness: 0.34,
+      metalness: 0.04,
+      ior: 1.48,
+      thickness: 0.4,
+      clearcoat: 0.25,
+      clearcoatRoughness: 0.32,
+      envMapIntensity: 0.75,
+    });
     const mesh = new THREE.Mesh(slabGeo, mat);
     mesh.renderOrder = 1;
     group.add(mesh);
 
-    // Opaque core backing so rear cards never bleed through side cards
+    // Opaque charcoal core backing so rear cards never bleed through side cards
     const coreBack = new THREE.Mesh(
       new THREE.PlaneGeometry(cardW - 0.1, cardH - 0.1),
-      new THREE.MeshBasicMaterial({ color: isCf ? 0x0d0d10 : 0x090616, depthWrite: true })
+      new THREE.MeshBasicMaterial({ color: pal.charcoal, depthWrite: true })
     );
     coreBack.position.z = -slabDepth / 2 + 0.02;
     group.add(coreBack);
 
     const crystalGroup = new THREE.Group();
-    crystalGroup.position.set(0, 0.54, -0.1);
-    crystalGroup.scale.set(0.88, 0.94, 0.12);
-    if (!isCf) {
-      group.add(crystalGroup);
-    }
 
     const cGeo = createCrystalGeometry(cfg.crystalType);
     const cMat = new THREE.MeshPhysicalMaterial({
@@ -881,7 +688,7 @@ function initSharedSlabDeck3D() {
     glowPlane.visible = false;
   }
 
-  const targetRimColor = new THREE.Color(CARD_CONFIGS[0].rimColor);
+  const targetRimColor = new THREE.Color(pal.offwhite);
 
   window.addEventListener('resize', () => {
     updateCameraFraming();
@@ -982,21 +789,7 @@ function initSharedSlabDeck3D() {
       deckState.hoveredIndex = hoveredIndex;
       deckState.tiltX = THREE.MathUtils.degToRad(mouseTiltXDeg || 0);
       deckState.tiltY = THREE.MathUtils.degToRad(mouseTiltYDeg || 0);
-      const cfg = CARD_CONFIGS[activeIndex];
-      if (cfg) {
-        if (cfg.key === 'codeforces') {
-          targetRimColor.setHex(0xe5e7eb);
-          rimLight.intensity = 4;
-          rimLight.position.set(-4.2, 4.8, 4.2);
-        } else {
-          targetRimColor.setHex(cfg.rimColor);
-          rimLight.intensity = 24;
-          rimLight.position.set(4.8, 3.0, -1.6);
-        }
-        if (window.__ghostFibers && typeof window.__ghostFibers.setAccent === 'function') {
-          window.__ghostFibers.setAccent(cfg.accentHex);
-        }
-      }
+      // Keep lighting strictly neutral off-white (no coloured glows)
     },
     setOpenState(isOpen) {
       deckState.isOpen = Boolean(isOpen);

@@ -11,16 +11,26 @@
 
 import * as THREE from 'three';
 
-function createIntroEnvMap(renderer) {
+function getPaletteColors() {
+  const cs = typeof document !== 'undefined' ? getComputedStyle(document.documentElement) : null;
+  const get = (name, fallback) => (cs ? cs.getPropertyValue(name).trim() || fallback : fallback);
+  return {
+    charcoal: get('--palette-charcoal', '#121214'),
+    offwhite: get('--palette-offwhite', '#EDEAE3'),
+    lilac: get('--palette-lilac', '#B9A7E8'),
+  };
+}
+
+function createIntroEnvMap(renderer, palette) {
   const pmrem = new THREE.PMREMGenerator(renderer);
   pmrem.compileEquirectangularShader();
 
   const envScene = new THREE.Scene();
-  envScene.background = new THREE.Color(0x050507);
+  envScene.background = new THREE.Color(palette.charcoal);
 
   const topStrip = new THREE.Mesh(
     new THREE.PlaneGeometry(16, 3.2),
-    new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide })
+    new THREE.MeshBasicMaterial({ color: palette.offwhite, side: THREE.DoubleSide })
   );
   topStrip.position.set(0, 6.2, 1.4);
   topStrip.rotation.x = Math.PI / 2;
@@ -28,7 +38,7 @@ function createIntroEnvMap(renderer) {
 
   const rightPanel = new THREE.Mesh(
     new THREE.PlaneGeometry(5, 11),
-    new THREE.MeshBasicMaterial({ color: 0xe2e8f0, side: THREE.DoubleSide })
+    new THREE.MeshBasicMaterial({ color: palette.offwhite, side: THREE.DoubleSide })
   );
   rightPanel.position.set(6.2, 1.2, 0.6);
   rightPanel.rotation.y = -Math.PI / 2.2;
@@ -36,7 +46,7 @@ function createIntroEnvMap(renderer) {
 
   const leftPanel = new THREE.Mesh(
     new THREE.PlaneGeometry(5, 11),
-    new THREE.MeshBasicMaterial({ color: 0xcbd5e1, side: THREE.DoubleSide })
+    new THREE.MeshBasicMaterial({ color: 0x3a3a40, side: THREE.DoubleSide })
   );
   leftPanel.position.set(-6.2, -1.0, 1.2);
   leftPanel.rotation.y = Math.PI / 2.2;
@@ -99,8 +109,9 @@ function createIntroSnapshotTexture(width, height, crystalCanvas) {
   const ctx = c.getContext('2d');
   ctx.scale(dpr, dpr);
 
-  // Mostly transparent whitish clear-glass tint so cards & fibers show through gaps and refractions
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.06)';
+  const palette = getPaletteColors();
+  // Mostly transparent clear-glass tint so cards & fibers show through gaps and refractions
+  ctx.fillStyle = 'rgba(237, 234, 227, 0.04)';
   ctx.fillRect(0, 0, width, height);
 
   // Composite the floating 3D crystal snapshot if available
@@ -108,30 +119,22 @@ function createIntroSnapshotTexture(width, height, crystalCanvas) {
     ctx.drawImage(crystalCanvas, 0, 0, width, height);
   }
 
-  // Draw the exact DOM-measured welcome text & hint so there is ZERO jump or cutoff on click
+  // Draw the exact DOM-measured welcome text & hint (off-white + solid lilac, no gradient)
   const titleEl = document.querySelector('.intro-title');
   const hintEl = document.querySelector('.intro-hint');
   if (titleEl) {
     const cs = getComputedStyle(titleEl);
     const fontSize = parseFloat(cs.fontSize) || 56;
-    const fontFamily = cs.fontFamily || '"Host Grotesk", sans-serif';
+    const fontFamily = cs.fontFamily || '"Geist", sans-serif';
     const fontWeight = cs.fontWeight || '800';
     ctx.font = `${fontWeight} ${fontSize}px ${fontFamily}`;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
-    ctx.shadowColor = 'rgba(139, 92, 246, 0.28)';
-    ctx.shadowBlur = 24;
+    ctx.shadowBlur = 0;
 
     const lines = extractRenderedLines(titleEl);
     for (const seg of lines) {
-      if (seg.isAccent) {
-        const grad = ctx.createLinearGradient(seg.left, 0, seg.right, 0);
-        grad.addColorStop(0, '#c4b5fd');
-        grad.addColorStop(1, '#38bdf8');
-        ctx.fillStyle = grad;
-      } else {
-        ctx.fillStyle = '#ffffff';
-      }
+      ctx.fillStyle = seg.isAccent ? palette.lilac : palette.offwhite;
       ctx.fillText(seg.text, seg.left, seg.top);
     }
   }
@@ -140,8 +143,8 @@ function createIntroSnapshotTexture(width, height, crystalCanvas) {
     const hcs = getComputedStyle(hintEl);
     const hRect = hintEl.getBoundingClientRect();
     ctx.shadowBlur = 0;
-    ctx.font = `${hcs.fontWeight || '500'} ${parseFloat(hcs.fontSize) || 12}px ${hcs.fontFamily || 'monospace'}`;
-    ctx.fillStyle = 'rgba(226, 232, 240, 0.78)';
+    ctx.font = `${hcs.fontWeight || '500'} ${parseFloat(hcs.fontSize) || 12}px ${hcs.fontFamily || 'sans-serif'}`;
+    ctx.fillStyle = 'rgba(237, 234, 227, 0.62)';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
     ctx.fillText(hintEl.textContent.trim(), hRect.left + hRect.width / 2, hRect.top);
@@ -178,8 +181,9 @@ function initIntroThree() {
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.2;
 
+  const palette = getPaletteColors();
   const scene = new THREE.Scene();
-  const envMap = createIntroEnvMap(renderer);
+  const envMap = createIntroEnvMap(renderer, palette);
   scene.environment = envMap;
 
   const aspect = window.innerWidth / Math.max(1, window.innerHeight);
@@ -187,18 +191,18 @@ function initIntroThree() {
   const camZ = 10;
   camera.position.set(0, 0, camZ);
 
-  const hemi = new THREE.HemisphereLight(0xc4b5fd, 0x04020a, 0.55);
+  const hemi = new THREE.HemisphereLight(palette.offwhite, palette.charcoal, 0.45);
   scene.add(hemi);
 
-  const violetKey = new THREE.PointLight(0x7c3aed, 9, 25, 1.4);
+  const violetKey = new THREE.PointLight(palette.lilac, 6, 25, 1.4);
   violetKey.position.set(2.4, 2.2, 4.2);
   scene.add(violetKey);
 
-  const rimLight = new THREE.DirectionalLight(0xe0e7ff, 1.1);
+  const rimLight = new THREE.DirectionalLight(palette.offwhite, 0.9);
   rimLight.position.set(-3.5, 4.0, 5.0);
   scene.add(rimLight);
 
-  // Deep dark violet 3D glass crystal with soft edge highlights
+  // Muted lilac 3D glass crystal with soft edge highlights
   const crystalGroup = new THREE.Group();
   crystalGroup.position.set(0, 0.38, 0);
   scene.add(crystalGroup);
@@ -206,27 +210,27 @@ function initIntroThree() {
   const crystalGeo = new THREE.OctahedronGeometry(1.18, 0);
   crystalGeo.scale(0.86, 1.22, 0.86);
   const crystalMat = new THREE.MeshPhysicalMaterial({
-    color: 0x2e1065,
-    emissive: 0x1a083d,
-    emissiveIntensity: 0.16,
-    roughness: 0.14,
-    metalness: 0.1,
-    transmission: 0.65,
+    color: 0x5c5278,
+    emissive: 0x262133,
+    emissiveIntensity: 0.14,
+    roughness: 0.18,
+    metalness: 0.08,
+    transmission: 0.62,
     transparent: true,
-    opacity: 0.88,
-    ior: 1.58,
-    thickness: 1.0,
-    clearcoat: 1.0,
-    clearcoatRoughness: 0.1,
+    opacity: 0.72,
+    ior: 1.54,
+    thickness: 0.9,
+    clearcoat: 0.85,
+    clearcoatRoughness: 0.14,
     flatShading: true,
-    envMapIntensity: 0.9,
+    envMapIntensity: 0.75,
   });
   const crystalMesh = new THREE.Mesh(crystalGeo, crystalMat);
   crystalGroup.add(crystalMesh);
 
   const crystalEdges = new THREE.LineSegments(
     new THREE.EdgesGeometry(crystalGeo),
-    new THREE.LineBasicMaterial({ color: 0xa78bfa, transparent: true, opacity: 0.28 })
+    new THREE.LineBasicMaterial({ color: palette.lilac, transparent: true, opacity: 0.28 })
   );
   crystalGroup.add(crystalEdges);
 
@@ -290,26 +294,26 @@ function initIntroThree() {
       1
     );
 
-    // Switch lighting to crisp white studio light for clear-glass shard reflections
-    violetKey.color.setHex(0xffffff);
-    violetKey.intensity = 18;
-    rimLight.intensity = 2.4;
+    // Clear glass with off-white edges
+    violetKey.color.set(palette.offwhite);
+    violetKey.intensity = 16;
+    rimLight.intensity = 2.2;
 
     const edgeMat = new THREE.MeshPhysicalMaterial({
-      color: 0xf1f5f9,
-      emissive: 0x94a3b8,
-      emissiveIntensity: 0.22,
-      roughness: 0.05,
-      metalness: 0.15,
+      color: palette.offwhite,
+      emissive: 0x5c5b58,
+      emissiveIntensity: 0.18,
+      roughness: 0.06,
+      metalness: 0.1,
       clearcoat: 1.0,
-      envMapIntensity: 2.6,
+      envMapIntensity: 2.4,
       transparent: true,
-      opacity: 0.92,
+      opacity: 0.9,
     });
 
     const frontMat = new THREE.MeshPhysicalMaterial({
       map: snapshotTex,
-      color: 0xf8fafc,
+      color: palette.offwhite,
       transmission: 0.78,
       ior: 1.52,
       thickness: 0.35,
@@ -323,7 +327,7 @@ function initIntroThree() {
     });
 
     const wireEdgeMatBase = new THREE.LineBasicMaterial({
-      color: 0xffffff,
+      color: palette.offwhite,
       transparent: true,
       opacity: 0.55,
     });

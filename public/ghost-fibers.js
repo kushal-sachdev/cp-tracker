@@ -517,10 +517,21 @@ void main() {
     const vao = gl.createVertexArray();
     const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 
+    const hexToRgb01 = (hex) => {
+      const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || '').trim());
+      if (!m) return null;
+      const n = parseInt(m[1], 16);
+      return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
+    };
+    const cs = getComputedStyle(document.documentElement);
+    const lilacRgb = hexToRgb01(cs.getPropertyValue('--palette-lilac')) || [0.725, 0.655, 0.910];
+    const charcoalRgb = hexToRgb01(cs.getPropertyValue('--palette-charcoal-elevated')) || [0.125, 0.125, 0.141];
+
     const settings = {
-      glow: [0.545, 0.361, 0.965],       // #8b5cf6 violet
-      secondary: [0.114, 0.306, 0.847],  // #1d4ed8 deep blue
-      line: [0.88, 0.82, 1.0],
+      // Soft lilac on charcoal (no blue or violet), keeping lilac subtle
+      glow: [lilacRgb[0] * 0.68, lilacRgb[1] * 0.68, lilacRgb[2] * 0.68],
+      secondary: [charcoalRgb[0] * 1.4, charcoalRgb[1] * 1.4, charcoalRgb[2] * 1.4],
+      line: [0.929, 0.918, 0.890], // #EDEAE3 off-white
       gradient: GRADIENTS.depth,
       speed: 0.45,
       scale: 1,
@@ -541,11 +552,11 @@ void main() {
       perspective: 0.65,
       depthOfField: 0.15,
       focusDepth: 0,
-      particles: 0.45,
-      sparkle: 0.5,
-      bloomGlow: 0.8,
-      brightness: 1.0,
-      vignette: 0.28,
+      particles: 0.4,
+      sparkle: 0.42,
+      bloomGlow: 0.55,
+      brightness: 0.68,
+      vignette: 0.34,
       grain: 0.04,
       mouseInteraction: true,
       hover: HOVER_EFFECTS.focus,
@@ -819,25 +830,12 @@ void main() {
       render();
     };
 
-    const targetGlow = [...settings.glow];
-    const hexToRgb01 = (hex) => {
-      const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || ''));
-      if (!m) return null;
-      const n = parseInt(m[1], 16);
-      return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
-    };
-
     const frame = (now) => {
       raf = 0;
       if (!alive || document.hidden) return;
       const elapsed = last ? (now - last) / 1000 : 1 / 60;
       const dt = Math.min(0.05, elapsed);
       last = now;
-
-      const lerpAmt = 1 - Math.exp(-dt * 2.8);
-      for (let c = 0; c < 3; c++) {
-        settings.glow[c] += (targetGlow[c] - settings.glow[c]) * lerpAmt;
-      }
 
       if (!reduce) {
         state.frame += 1;
@@ -939,13 +937,8 @@ void main() {
         container.style.transition = 'opacity 1.15s cubic-bezier(0.16, 1, 0.3, 1)';
         container.style.opacity = visible ? '1' : '0';
       },
-      setAccent(hex) {
-        const rgb = hexToRgb01(hex);
-        if (!rgb) return;
-        targetGlow[0] = 0.545 * 0.55 + rgb[0] * 0.45;
-        targetGlow[1] = 0.361 * 0.55 + rgb[1] * 0.45;
-        targetGlow[2] = 0.965 * 0.55 + rgb[2] * 0.45;
-        wake();
+      setAccent() {
+        // Keep background strictly soft lilac on charcoal
       },
     };
   }
